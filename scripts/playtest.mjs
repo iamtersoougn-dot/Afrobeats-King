@@ -99,9 +99,37 @@ if (!st.artists) problems.push("no artist signed in the tour");
 await shot("after-tour");
 await checkScreen("home");
 
+// play a mini-game if one is open (record, mix, release, contract), and screenshot the first of each kind
+const miniSeen = new Set();
+const playMini = async () => {
+  const m = p.locator('[role="dialog"][aria-label^="Mini-game:"]');
+  if (!(await m.count())) return false;
+  const kind = (await m.getAttribute("aria-label")).replace("Mini-game: ", "");
+  if (await m.locator('[data-mini="tap"]').count()) for (let i = 0; i < 3; i++) { await m.locator('[data-mini="tap"]').click(); await p.waitForTimeout(520); }
+  else if (await m.locator('[data-mini="hold"]').count()) {
+    for (let i = 0; i < 2; i++) {
+      const b = await m.locator('[data-mini="hold"]').boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down(); await p.waitForTimeout(1270); await p.mouse.up(); await p.waitForTimeout(150);
+    }
+  } else if (await m.locator('[data-mini="doit"]').count()) for (let i = 0; i < 6; i++) { await m.locator(i % 2 ? '[data-mini="skipcard"]' : '[data-mini="doit"]').click(); await p.waitForTimeout(450); }
+  else if (await m.locator('[data-mini="sign"]').count()) {
+    const good = m.locator('[data-mini="clause-good"]');
+    for (let i = 0; i < (await good.count()); i++) await good.nth(i).click();
+    if (!miniSeen.has(kind)) { await shot("mini-" + kind.split(" ")[0].toLowerCase()); await checkScreen("mini-game " + kind); }
+    await m.locator('[data-mini="sign"]').click();
+  }
+  if (!miniSeen.has(kind) && !(await m.locator('[data-mini="sign"]').count())) { await shot("mini-" + kind.split(" ")[0].toLowerCase()); await checkScreen("mini-game " + kind); }
+  miniSeen.add(kind);
+  await p.waitForTimeout(900);
+  if (await p.locator('[role="dialog"][aria-label^="Mini-game:"]').count()) problems.push(`mini-game "${kind}" did not finish`);
+  return true;
+};
+
 // close anything open
 const closeAll = async () => {
   for (let i = 0; i < 6; i++) {
+    if (await playMini()) continue;
     const dlg = p.locator('[role="dialog"]:not([aria-label^="Tutorial"])');
     if (!(await dlg.count())) return;
     const btn = dlg.last().getByRole("button", { name: /^(Continue|Start week \d+|Something happened…|Back to the game|End it anyway)$/ });
@@ -128,7 +156,11 @@ for (let w = 0; w < 3; w++) {
     const pay = sheet.getByRole("button", { name: /^Pay$/ });
     const doIt = sheet.locator('[data-tour^="action-"]:not([disabled])');
     if (await pay.count()) await pay.first().click();
-    else if (await doIt.count()) await doIt.first().click();
+    else if (await doIt.count()) {
+      await doIt.first().click();
+      await p.waitForTimeout(300);
+      await playMini();
+    }
     else if (await sheet.locator("button:not([disabled])").count()) {
       // event choices
       const first = sheet.locator("button.btn-danfo:not([disabled])");
@@ -147,6 +179,7 @@ for (let w = 0; w < 3; w++) {
 }
 const st2 = await state();
 console.log("after 3 more weeks:", JSON.stringify(st2));
+console.log("mini-games played:", [...miniSeen].join(", ") || "none");
 if (st2.week < 5) problems.push(`week did not advance (week ${st2.week})`);
 
 // every tab and segment

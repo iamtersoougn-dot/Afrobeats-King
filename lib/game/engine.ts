@@ -11,11 +11,12 @@ import { songTitle } from "./names";
 import { NAIRA_PER_1K, buildChart, makeTrend, seedChart, songStreams, tickNpc } from "./music";
 import { rng, type Rng } from "./rng";
 import { pickEvent, rollEvent } from "./events";
+import { clearCallback, remember, schedule } from "./story";
 import { artistById, calDay, chillOn, effectsNow, latestRelease, netWorth, releasedSongs, slots, songInProgress } from "./select";
 import type { ActionResult, Artist, BossLook, Deltas, Obligation, PlaceId, Player, ProfileId, Tone, WeekRecap } from "./types";
 import { aOrAn, applyDeltas, clamp, naira, streamsText } from "./util";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const clone = <T,>(x: T): T => structuredClone(x);
 
 // ───────── Create ─────────
@@ -75,6 +76,7 @@ export function createPlayer(o: NewGameOpts): Player {
     calDay: START_DAY,
     uses: {},
     routines: [],
+    story: [],
   };
   tickNpc(p, 1);
   p.candidates = candidatesFor(p, 1);
@@ -102,7 +104,8 @@ export interface ActionDef {
   cost?: number | ((p: Player) => number);
   max?: number; // per week
   check?: (p: Player) => string | null; // reason it can't be done
-  run: (p: Player, r: Rng) => { text: string; tone?: Tone; deltas: Deltas; toast?: ActionResult["toast"] };
+  /** skill: 0..1 from a mini-game; 0.5 (skipped, Quick do, routines, tutorial) plays exactly as before mini-games */
+  run: (p: Player, r: Rng, skill: number) => { text: string; tone?: Tone; deltas: Deltas; toast?: ActionResult["toast"] };
 }
 
 const used = (p: Player, id: string) => p.used[id] ?? 0;
@@ -126,7 +129,7 @@ function sessionArtist(p: Player): Artist | undefined {
   return [...p.artists].filter((a) => !a.lastReleaseWeek || p.week - a.lastReleaseWeek >= RELEASE_GAP).sort((a, b) => (a.lastReleaseWeek || a.signedWeek) - (b.lastReleaseWeek || b.signedWeek))[0];
 }
 
-function record(p: Player, r: Rng, pro: boolean) {
+function record(p: Player, r: Rng, pro: boolean, skill = 0.5) {
   let s = p.songs.find((x) => x.stage === "recording");
   const a = sessionArtist(p)!;
   if (!s) {
@@ -135,17 +138,21 @@ function record(p: Player, r: Rng, pro: boolean) {
   }
   // each session adds less as the song nears what this artist and your ear can reach
   const ceiling = 30 + a.talent * 0.45 + p.ear * 0.25 + p.studio * 3 + (pro ? 6 : 0);
-  const gain = (pro ? 9 : 5) + p.ear * 0.07 + a.talent * 0.08 + p.studio * 1.5 + r.range(0, 3) - (a.mood < 30 ? 4 : 0);
+  const gain = (pro ? 9 : 5) + p.ear * 0.07 + a.talent * 0.08 + p.studio * 1.5 + r.range(0, 3) - (a.mood < 30 ? 4 : 0) + (skill - 0.5) * 2;
   s.quality = clamp(Math.round(Math.min(ceiling, s.quality + gain)));
   s.sessions++;
   if (s.sessions >= SESSIONS_PER_SONG) s.stage = "mixing";
   const done = s.stage === "mixing";
+  const take = skill >= 0.8 ? "Perfect take! " : skill <= 0.2 ? "Shaky take. " : "";
   return {
-    text: done ? `"${s.title}" by ${a.name} is recorded (quality ${s.quality}). Now mix & master it.` : `Session ${s.sessions}/${SESSIONS_PER_SONG} of "${s.title}" with ${a.name}. Quality ${s.quality}.`,
+    text: take + (done ? `"${s.title}" by ${a.name} is recorded (quality ${s.quality}). Now mix & master it.` : `Session ${s.sessions}/${SESSIONS_PER_SONG} of "${s.title}" with ${a.name}. Quality ${s.quality}.`),
     tone: "good" as Tone,
     deltas: { ear: 1 },
   };
 }
+
+/** Mixing mini-game: up to ±2 quality around the old result. */
+const mixBonus = (skill: number) => Math.round((skill - 0.5) * 4);
 
 const needArtist = (p: Player) => (p.artists.length ? null : "Sign an artist first (Open-mic bar)");
 /** Artists need a few weeks between singles (promo run, shows, rest). */
@@ -178,14 +185,14 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "record", place: "base", icon: "🎙️", label: "Record a session", desc: "Free. Laptop sessions are rough; a home studio sounds better.", energy: 20, days: 1,
     check: needRecording,
-    run: (p, r) => record(p, r, false),
+    run: (p, r, k) => record(p, r, false, k),
   },
   {
     id: "mix", place: "base", icon: "🎛️", label: "Mix & master yourself", desc: "Free. Quality depends on your 🎧 Ear.", energy: 20, days: 1,
     check: needMixing,
-    run: (p) => {
+    run: (p, _r, k) => {
       const s = songInProgress(p)!;
-      s.quality = clamp(Math.round(s.quality + p.ear * 0.06 - 2));
+      s.quality = clamp(Math.round(s.quality + p.ear * 0.06 - 2 + mixBonus(k)));
       s.stage = "mastered";
       return { text: `"${s.title}" is mastered (quality ${s.quality}). Release it this Friday!`, tone: "good", deltas: { ear: 1 } };
     },
@@ -193,11 +200,12 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "release", place: "base", icon: "🚀", label: "Release this Friday", desc: "Send the master to Tunely. Streams start when the week ends.", energy: 10,
     check: (p) => (songInProgress(p)?.stage === "mastered" ? null : "Master a song first"),
-    run: (p) => {
+    run: (p, _r, k) => {
       const s = songInProgress(p)!;
       s.stage = "released";
       s.releaseWeek = p.week;
-      s.promo += 20;
+      // the release checklist mini-game: a clean rollout gives the single a stronger first week
+      s.promo += 20 + Math.round((k - 0.5) * 12);
       const a = artistById(p, s.artistId);
       if (a) {
         a.lastReleaseWeek = p.week;
@@ -217,14 +225,14 @@ export const ACTIONS: ActionDef[] = [
   {
     id: "pro_session", place: "studio", icon: "🎙️", label: "Book a pro session", desc: "Better sound than a laptop. Engineer included.", energy: 20, days: 1, cost: 25_000,
     check: needRecording,
-    run: (p, r) => record(p, r, true),
+    run: (p, r, k) => record(p, r, true, k),
   },
   {
     id: "pro_mix", place: "studio", icon: "🎚️", label: "Pro mix & master", desc: "Their engineer polishes it: +8 quality.", energy: 10, cost: 20_000,
     check: needMixing,
-    run: (p) => {
+    run: (p, _r, k) => {
       const s = songInProgress(p)!;
-      s.quality = clamp(s.quality + 6);
+      s.quality = clamp(s.quality + 6 + mixBonus(k));
       s.stage = "mastered";
       return { text: `"${s.title}" sounds expensive now (quality ${s.quality}). Release it!`, tone: "good", deltas: {} };
     },
@@ -389,13 +397,13 @@ export function actionLock(p: Player, a: ActionDef): string | null {
   return null;
 }
 
-export function doAction(p: Player, id: string, scale = 1): ActionResult {
+export function doAction(p: Player, id: string, scale = 1, skill = 0.5): ActionResult {
   const a = actionById(id);
   if (!a) return { ok: false, text: "Unknown action", tone: "bad", deltas: {} };
   const why = actionLock(p, a);
   if (why) return { ok: false, text: why, tone: "bad", deltas: {} };
   const r = rng(p.seed, "act", p.week, id, used(p, id));
-  const out = a.run(p, r);
+  const out = a.run(p, r, Math.max(0, Math.min(1, Number.isFinite(skill) ? skill : 0.5)));
   if (scale !== 1) out.deltas = scaleGains(out.deltas, scale);
   p.used[id] = used(p, id) + 1;
   p.uses = { ...(p.uses ?? {}), [id]: (p.uses?.[id] ?? 0) + 1 };
@@ -420,20 +428,45 @@ export function signLock(p: Player, a: Artist): string | null {
   return null;
 }
 
-export function signArtist(p: Player, id: string): ActionResult {
+/** What the contract mini-game decided: how well it was written, and whether it has unfair clauses. */
+export interface Deal {
+  skill: number;
+  harsh: boolean;
+}
+
+export function signArtist(p: Player, id: string, deal?: Deal): ActionResult {
   const c = p.candidates.find((x) => x.id === id);
   if (!c) return { ok: false, text: "That act has left.", tone: "bad", deltas: {} };
   const why = signLock(p, c);
   if (why) return { ok: false, text: why, tone: "bad", deltas: {} };
   const first = Math.ceil(c.advance / 2);
   const a: Artist = { ...c, signedWeek: p.week, lastReleaseWeek: 0 };
+  let note = "";
+  if (deal) {
+    const k = Math.max(0, Math.min(1, deal.skill));
+    a.loyalty = clamp(Math.round(a.loyalty + (k - 0.5) * 20));
+    a.mood = clamp(Math.round(a.mood + (k - 0.5) * 10));
+    if (deal.harsh) {
+      // more money for the label now, a grudge later
+      a.royalty = Math.max(0.1, Math.round((a.royalty - 0.05) * 100) / 100);
+      a.loyalty = clamp(a.loyalty - 10);
+      a.deal = "harsh";
+      schedule(p, "contract_lawyer", 12 + rng(p.seed, "lawyer", a.id).int(0, 8));
+      remember(p, "📝", `Signed ${a.name} on a one-sided contract.`, "bad");
+      note = " The contract favours you… for now.";
+    } else if (k >= 0.67) {
+      a.deal = "fair";
+      schedule(p, "fair_word", 6 + rng(p.seed, "fair", a.id).int(0, 4));
+      note = " A fair contract: they trust you.";
+    }
+  }
   p.artists.push(a);
   p.candidates = p.candidates.filter((x) => x.id !== id);
   addObligation(p, { kind: "advance", title: `Advance balance: ${a.name}`, amount: c.advance - first, dueWeek: p.week + 3, place: "law", ref: a.id });
   addObligation(p, { kind: "release", title: `Release a single with ${a.name}`, amount: 0, dueWeek: p.week + 8, place: "base", ref: a.id });
   log(p, "✍🏾", `Signed ${a.name} (${naira(c.advance)} advance).`, "good");
   const d = applyDeltas(p, { cash: -first, energy: -10, hype: 2 });
-  return { ok: true, text: `${a.name} signed! Half the advance paid now; the rest is due at the Law office by week ${p.week + 3}. Release a single with them by week ${p.week + 8}.`, tone: "good", deltas: d, icon: "✍🏾", toast: { icon: "✍🏾", title: `${a.name} signed`, text: "Now record their first single", tone: "good" } };
+  return { ok: true, text: `${a.name} signed!${note} Half the advance paid now; the rest is due at the Law office by week ${p.week + 3}. Release a single with them by week ${p.week + 8}.`, tone: "good", deltas: d, icon: "✍🏾", toast: { icon: "✍🏾", title: `${a.name} signed`, text: "Now record their first single", tone: "good" } };
 }
 
 /** Let an artist go: their unpaid advance is forgiven, unreleased songs are shelved. */
@@ -623,6 +656,7 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
       if (rank === 1 && prevPeak !== 1) {
         p.stats.no1++;
         lines.push({ icon: "👑", text: `"${s.title}" is No. 1 in Nigeria!`, tone: "good" });
+        if (p.stats.no1 === 1) remember(p, "👑", `First No. 1: "${s.title}" by ${s.artistName}.`, "good");
         applyDeltas(p, { hype: 10, rep: 8, gold: 25 });
         if (a) a.star = clamp(a.star + 6);
       }
@@ -640,6 +674,8 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
         lines.push({ icon: "🚨", text: `Tunely caught fake streams on "${s.title}". Pulled from the chart for 8 weeks!`, tone: "bad" });
         applyDeltas(p, { rep: -15, hype: -10, heat: 20 });
         log(p, "🚨", `"${s.title}" pulled for fake streams.`, "bad");
+        remember(p, "🚨", `Fake streams on "${s.title}" were caught. Pulled for 8 weeks.`, "bad");
+        clearCallback(p, "farm_exposed");
       }
       s.farmed = 0;
     } else if (s.pulled > 0) s.pulled--;
@@ -796,6 +832,7 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
     const L = LEVELS[p.level];
     lines.unshift({ icon: L.icon, text: `LEVEL UP! You are now ${aOrAn(L.name)} ${L.name} label. ${L.slots} artist slots.`, tone: "good" });
     log(p, L.icon, `Became ${aOrAn(L.name)} ${L.name} label.`, "good");
+    remember(p, L.icon, `Became ${aOrAn(L.name)} ${L.name} label.`, "good");
     applyDeltas(p, { gold: 20 * p.level, rep: 3 });
   }
 
@@ -823,6 +860,7 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
       p.pendingEvent = ev;
       p.eventsSeen[ev] = p.week;
       p.flags[`ev:${ev}`] = (p.flags[`ev:${ev}`] ?? 0) + 1;
+      clearCallback(p, ev);
     }
   }
 
@@ -838,6 +876,7 @@ function removeArtist(p: Player, a: Artist, why: string, lines: WeekRecap["lines
   lines.push({ icon: "🚪", text: `${a.name} ${why}.`, tone: "bad" });
   applyDeltas(p, { rep: -5, hype: -3 });
   log(p, "🚪", `${a.name} ${why}.`, "bad");
+  remember(p, "🚪", `${a.name} ${why}${a.deal === "harsh" ? " (the one-sided contract didn't help)" : ""}.`, "bad");
 }
 
 

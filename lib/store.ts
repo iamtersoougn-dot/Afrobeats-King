@@ -7,7 +7,7 @@
  */
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { DEFAULT_LOOK, SAVE_VERSION, actionById, clone, createPlayer, doAction, dropArtist, endWeek, payObligation, resolveEvent, score, signArtist, type NewGameOpts } from "./game/engine";
+import { DEFAULT_LOOK, SAVE_VERSION, actionById, actionLock, signLock, type Deal, clone, createPlayer, doAction, dropArtist, endWeek, payObligation, resolveEvent, score, signArtist, type NewGameOpts } from "./game/engine";
 import { canQuick, toggleRoutine } from "./kit/routines";
 import { NO_ROUTINE, ROUTINES, START_DAY, DAYS_PER_TURN } from "./game/kit.config";
 import { ACHIEVEMENTS, questsFor } from "./game/meta";
@@ -78,6 +78,7 @@ export interface Meta {
   askedWeek: number; // week we last asked "end an empty week?"
   autoSmooth: boolean; // Smooth mode switched on by the frame-rate check
   smoothNoticed: boolean; // the "Smooth mode is on" notice was shown
+  minigames: boolean; // play the short mini-games on music actions and contracts (off = one tap, as before)
 }
 
 const freshMeta = (): Meta => ({
@@ -114,6 +115,7 @@ const freshMeta = (): Meta => ({
   askedWeek: 0,
   autoSmooth: false,
   smoothNoticed: false,
+  minigames: true,
 });
 
 interface State {
@@ -131,6 +133,8 @@ interface State {
   floats: Float[];
   flash: Record<string, number>;
   vignette: Vignette | null;
+  /** a mini-game waiting to be played before an action or a signing (not saved) */
+  mini: Mini | null;
   busy: boolean;
   hydrated: boolean;
 
@@ -149,8 +153,14 @@ interface State {
   // game
   newGame: (o: Omit<NewGameOpts, "seed"> & { camp: Genre }) => void;
   quitGame: () => void;
-  act: (id: string, quick?: boolean) => ActionResult;
-  sign: (id: string) => ActionResult;
+  act: (id: string, quick?: boolean, skill?: number) => ActionResult;
+  sign: (id: string, deal?: Deal) => ActionResult;
+  /** tap "Do it": opens the action's mini-game if it has one (and they're on), else does it straight away */
+  startAction: (id: string) => void;
+  /** tap "Sign": opens the contract mini-game (if on), else signs straight away */
+  startSign: (id: string) => void;
+  /** a mini-game ended: skill 0..1 (0.5 when skipped) */
+  finishMini: (skill: number, harsh?: boolean) => void;
   drop: (id: string) => ActionResult;
   pay: (id: string) => ActionResult;
   choose: (i: number) => void;
@@ -169,7 +179,7 @@ interface State {
   equip: (id: string) => void;
   refillEnergy: () => void;
   adReward: () => void;
-  setSetting: (k: "smooth" | "sound" | "livePresence", v: boolean | null) => void;
+  setSetting: (k: "smooth" | "sound" | "livePresence" | "minigames", v: boolean | null) => void;
   setChill: (v: boolean) => void;
   /** Smooth mode switched itself on (slow phone or low frame rate): turn it on and say so once */
   autoSmooth: (why: "phone" | "fps") => void;
@@ -182,6 +192,17 @@ interface State {
   onOpen: () => void;
   logError: (msg: string) => void;
 }
+
+export type MiniKind = "take" | "fader" | "release" | "contract";
+export interface Mini {
+  id: number;
+  kind: MiniKind;
+  /** the action to do after the mini-game, or the act to sign */
+  actionId?: string;
+  artistId?: string;
+}
+/** Which actions have a mini-game. */
+export const MINI_FOR: Record<string, MiniKind> = { record: "take", pro_session: "take", mix: "fader", pro_mix: "fader", release: "release" };
 
 let uid = 1;
 const now = () => Date.now();
@@ -198,6 +219,8 @@ export function migratePlayer(p: Player): Player {
   q.chill ??= false;
   q.calDay ??= START_DAY + (q.week - 1) * DAYS_PER_TURN;
   q.stats = { ...q.stats, shows: q.stats.shows ?? 0, sellouts: q.stats.sellouts ?? 0, videos: q.stats.videos ?? 0 };
+  // version 3: report-card story (older games start with an empty story)
+  q.story ??= [];
   q.v = SAVE_VERSION;
   return q;
 }
@@ -279,6 +302,7 @@ export const useGame = create<State>()(
         floats: [],
         flash: {},
         vignette: null,
+        mini: null,
         busy: false,
         hydrated: false,
 
@@ -334,13 +358,43 @@ export const useGame = create<State>()(
           analytics("life_start", { profile: o.profile, camp: o.camp, chill: !!o.chill });
         },
 
-        quitGame: () => set({ player: null, sheet: null, place: null, vignette: null, tour: null, tab: "home" }),
+        quitGame: () => set({ player: null, sheet: null, place: null, vignette: null, mini: null, tour: null, tab: "home" }),
 
-        act: (id, quick = false) => {
+        startAction: (id) => {
+          const p = get().player;
+          const a = actionById(id);
+          if (!p || !a) return;
+          const kind = MINI_FOR[id];
+          // straight through: no mini-game for this action, mini-games off, the tutorial, or the action is locked (act explains why)
+          if (!kind || !get().meta.minigames || get().tour !== null || actionLock(p, a)) {
+            get().act(id);
+            return;
+          }
+          set({ mini: { id: uid++, kind, actionId: id } });
+        },
+        startSign: (id) => {
+          const p = get().player;
+          const c = p?.candidates.find((x) => x.id === id);
+          if (!p || !c) return;
+          if (!get().meta.minigames || get().tour !== null || signLock(p, c)) {
+            get().sign(id);
+            return;
+          }
+          set({ mini: { id: uid++, kind: "contract", artistId: id } });
+        },
+        finishMini: (skill, harsh = false) => {
+          const m = get().mini;
+          set({ mini: null });
+          if (!m) return;
+          if (m.kind === "contract" && m.artistId) get().sign(m.artistId, { skill, harsh });
+          else if (m.actionId) get().act(m.actionId, false, skill);
+        },
+
+        act: (id, quick = false, skill = 0.5) => {
           let res: ActionResult = { ok: false, text: "", tone: "bad", deltas: {} };
           let extra: string | undefined;
           mutate((p) => {
-            res = doAction(p, id);
+            res = doAction(p, id, 1, skill);
             if (!res.ok) return;
             // today's shared event gives a small bonus on matching actions
             const ev = dailyEvent(new Date());
@@ -370,9 +424,9 @@ export const useGame = create<State>()(
           return res;
         },
 
-        sign: (id) => {
+        sign: (id, deal) => {
           let res: ActionResult = { ok: false, text: "", tone: "bad", deltas: {} };
-          mutate((p) => (res = signArtist(p, id)));
+          mutate((p) => (res = signArtist(p, id, deal)));
           if (res.ok) {
             showChips(res.deltas);
             progress("sign", SEASON_PTS.action);

@@ -4,7 +4,7 @@
 > **Update it at the end of every session:** add new decisions and refresh "Current status" and "What's next".
 > Built on the "Naija life-sim kit" from Campus to Camp (`iamtersoougn-dot/campus-to-camp`) and Japa Journey (`iamtersoougn-dot/japa-journey`). Those repos are the reference for **systems and code patterns only**, never for names, places, art or story.
 
-Last updated: 2026-11-11 · Version: **v0.4.0** (balance, screens and map-speed pass)
+Last updated: 2026-11-28 · Version: **v0.5.0** (mini-games, choices that come back, report card)
 Repo: `iamtersoougn-dot/Afrobeats-King` (main) · Hosting: Vercel free plan for testing (owner decides when to move to a paid/commercial host)
 
 ---
@@ -82,6 +82,8 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 
 16 events: grid outage, royalty demand, beef on X, streaming-farm offer (45% chance of being caught: pulled 8 weeks, big rep hit), owambe DJ gig, paid blogger, Third Mainland traffic, rival poaching (buyout), uncleared sample, studio vibes, collapse from exhaustion, and (v0.4) a malt-drink jingle deal, a remix feature request, a leaked song, a dance teacher from Kaduna, a sound-engineering masterclass. Each event has a cooldown and a per-game cap (`max`), counted in `flags["ev:<id>"]`, so none repeats more than ~8 times in a 3-year game. Seasons change their odds; Chill mode makes setbacks rarer and turns off the farm and collapse events. Payola adds heat; high heat can trigger an exposé.
 
+**Choices that come back (v0.5, `lib/game/story.ts`).** 13 follow-up events. A choice schedules one (`flags["cb:<id>"]` = due week, `flags["cbw:<id>"]` = the week you chose) 4–20 weeks later; it fires before any random event (one a week), shows "↩️ An earlier choice comes back", and fades if it can't happen within 20 weeks. Links: fake streams → *someone has the receipts* (60%); reporting the farm → *Tunely playlist*; letting a beef ride → *ClipTok battle*; deleting it → *a veteran noticed*; raising a royalty → *loyalty pays*; refusing → *your artist talks on a podcast*; owambe gig → *Aunty's son's wedding*; thanking the Kaduna dance teacher → *dance festival*; paying for a remix → *a free verse*; settling a sample fairly → *highlife remake*; turning down a brand → *a bigger brand*; a one-sided contract → *a lawyer read the contract*; a fair contract → *word gets around*. Follow-ups never roll at random (`followUp: true`, weight 0).
+
 ## 10. Economy guards
 
 - Weekly caps and repeat penalties on every hustle (2nd use −30%, then −60%, −80%); seasons move pay and caps together.
@@ -106,6 +108,8 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 - Needs panel (energy, money, buzz, team mood, new music) and a thought bubble with **Fix it**; artists' moods listed.
 - **Smooth mode**: automatic on low-end phones (≤3 GB, ≤4 cores, data saver, reduced motion) **or a measured frame rate under 40 fps** in the first seconds on the map, with a one-time notice; switch in Settings. Drops walkers, traffic, boats and idle animation.
 - **Map speed**: the city is drawn once (`City` is memoized) and only redraws when what it shows changes; panning moves the camera only. All map animation pauses while a pop-up covers it.
+- **Mini-games (v0.5, `components/game/MiniGame.tsx`)** in front of music actions and signings: *Nail the take* (record, pro session: tap in the green zone, 3 takes), *Ride the faders* (mix, pro mix: hold until the ring is in the green band; vocals, drums), *Release checklist* (release: sort 6 cards onto "Do it" or "Skip it"; 2 are traps), *Write the contract* (signing: tick at least 3 of 6 clauses; 2 are one-sided traps and 1 is bad for the label). Each gives a skill score 0–1; 0.5 is exactly the old one-tap result. Effects are small: record ±1 quality per session, mix ±2 quality, release ±6 first-week push, contract ±10 loyalty. A one-sided clause gives the label 5% more royalty but −10 loyalty, and schedules the lawyer follow-up. Every game has **Skip (normal result)**, a close button that cancels, and a Settings switch (`meta.minigames`, on by default). Never in the tutorial, Quick do or routines. Moving parts are drawn from requestAnimationFrame (no React re-render per frame).
+- **Report card (v0.5, `components/game/ReportCard.tsx`)** on Profile ("grade so far") and on the ending screen ("final grade"): a grade A–F that compares your score with a careful player's at the same week (`PACE` table in `story.ts`, from the life sim; winning is always A), the story of what your choices caused (`player.story`, newest first, 6 shown, "Show more"), and **Copy my result to share** (label, grade, level, No. 1s, Top 10s, net worth, best moment, the game's address; no personal data). If copying is blocked the text appears in a box to copy by hand.
 - **Results stay out of the way**: an action's result (words, changes, a small scene) shows inside that action's card, above its buttons, and stays until the next action. The words show first; the scene follows ~0.1 s later.
 - **End week asks once** if you did nothing and still have ⚡ 60+ (never in the tutorial, and not when the yellow board itself says to end the week); a second tap ends it.
 - **Welcome card at each new label level** (what's new, the next goal, a first-step button); reopen it from "?".
@@ -133,16 +137,16 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 
 | Area | Files |
 | --- | --- |
-| Rules (pure, no React) | `lib/game/engine.ts` (create, actions, signing, obligations, shows, endWeek, levels, endings), `select.ts`, `music.ts`, `artists.ts`, `events.ts`, `goals.ts`, `meta.ts` (quests, achievements, needs, task sorting), `names.ts`, `data.ts`, `kit.config.ts`, `rng.ts`, `util.ts`, `types.ts` |
+| Rules (pure, no React) | `lib/game/engine.ts` (create, actions, signing, obligations, shows, endWeek, levels, endings), `story.ts` (story log, follow-up scheduling, grades), `select.ts`, `music.ts`, `artists.ts`, `events.ts`, `goals.ts`, `meta.ts` (quests, achievements, needs, task sorting), `names.ts`, `data.ts`, `kit.config.ts`, `rng.ts`, `util.ts`, `types.ts` |
 | Shared kit | `lib/kit/` (calendar, chill, routines; copied from Campus to Camp unchanged) |
-| State | `lib/store.ts` (zustand, saved as `abk-save-v1`, version 2 with `migratePlayer`) |
+| State | `lib/store.ts` (zustand, saved as `abk-save-v1`, version 3 with `migratePlayer`; v3 adds `player.story`, optional `artist.deal`, `meta.minigames`; the open mini-game is not saved) |
 | Client services | `lib/liveClient.ts`, `lib/live.ts`, `lib/daily.ts`, `lib/season.ts`, `lib/products.ts`, `lib/pay.ts`, `lib/ads.ts`, `lib/sponsors.ts`, `lib/analytics.ts`, `lib/sound.ts`, `lib/device.ts` |
-| Screens | `components/game/` (Game, Creation, Shell, Tour, PlaceSheet, Vignette, Sheets, AdSheet, LiveBeat, ErrorBoundary, `tabs/*`) |
+| Screens | `components/game/` (Game, Creation, Shell, Tour, PlaceSheet, Vignette, MiniGame, ReportCard, Sheets, AdSheet, LiveBeat, ErrorBoundary, `tabs/*`) |
 | World | `components/world/` (WorldView map, buildings, Figure with poses, scenes + ACT table, usePanZoom, useEnv clock and Smooth mode) |
 | Server | `lib/server/*`, `app/api/*` (live, wave, board, camps, ambassador, referral, entitlements, leaderboard, report, track, privacy/delete, flutterwave/*, paystack/*, advertise) |
 | Pages | `/` game, `/advertise`, `/advertise/report`, `/privacy`, `/terms` |
 | Database | `supabase/schema.sql` (all tables `abk_*`, RLS on, views `abk_retention`, `abk_funnel`, `abk_revenue`, `abk_ad_inbox`, `abk_ad_report`, `abk_reports_inbox`, daily clean-up) |
-| Tests | `scripts/balance.ts` (`npm run balance`), `scripts/lifesim.ts` (`npx tsx scripts/lifesim.ts`, RUNS=100: 3 backgrounds × careful/grinder/slacker/crammer/hustler; money at weeks 10/26/52/104, broke %, folds, stuck, music vs hustle ₦, event repeats), `scripts/playtest.mjs` (Playwright; also checks the tutorial counter) |
+| Tests | `scripts/balance.ts` (`npm run balance`), `scripts/lifesim.ts` (`npx tsx scripts/lifesim.ts`, RUNS=100: 3 backgrounds × careful/grinder/slacker/crammer/hustler; money at weeks 10/26/52/104, broke %, folds, stuck, music vs hustle ₦, event repeats, score and final grade spread, story lines; `SKILL=0.8` plays the mini-games well, `SKILL=0.2` badly, `HARSH=1` signs everyone on one-sided contracts), `scripts/playtest.mjs` (Playwright; checks the tutorial counter and plays every mini-game it meets) |
 
 Conventions: rules work on `structuredClone(player)` and the store applies results; React 19 lint is strict (render never reads the clock: use `useNow()`); read `node_modules/next/dist/docs/` before new Next APIs (`searchParams` is a Promise); no secrets or personal emails in code (`.env.example` lists names only); commit as the GitHub no-reply address.
 
@@ -156,10 +160,40 @@ npm start                            # http://localhost:3000
 BASE_URL=http://localhost:3000 CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/playtest.mjs   # PROFILE=richkid for the other start
 ```
 
+## 16b. Build matrix
+
+What is built, where it lives, and how it is tested. ✅ built and tested · 🟡 built, needs a real account or real phone · ⬜ not built.
+
+| Feature | Status | Where | Tested by |
+| --- | --- | --- | --- |
+| Core loop (places, actions, weeks, songs, chart, levels, endings) | ✅ | `lib/game/engine.ts`, `music.ts` | balance bot, life sim, playtest |
+| Objective banner (always doable) | ✅ | `goals.ts` | balance bot |
+| Events + cooldowns/caps | ✅ | `events.ts` | balance bot, life sim (repeats) |
+| Choices that come back (13 follow-ups) | ✅ v0.5 | `events.ts`, `story.ts` | life sim (counts), probe (event sheet) |
+| Mini-games: take, faders, release, contract | ✅ v0.5 | `MiniGame.tsx`, `store.ts` | playtest plays them; probe (4× slow, off switch); life sim SKILL/HARSH |
+| Report card: grade, story, copy to share | ✅ v0.5 | `ReportCard.tsx`, `story.ts` | probe (Profile, ending, clipboard); life sim grade spread |
+| Three starts (poor, middle, rich) | ✅ | `data.ts` | life sim |
+| Living cost warning, hustle caps, radio spins | ✅ | `engine.ts`, `data.ts` | life sim |
+| Tutorial with correct counter, level welcome cards | ✅ | `Tour.tsx`, `Sheets.tsx` | playtest |
+| Map drawn once, paused under pop-ups, Smooth mode | ✅ / 🟡 | `components/world/*` | probe; frame-rate trigger needs a real cheap phone |
+| Chill mode, seasons, routines (shared kit) | ✅ | `lib/kit/*` | balance bot (chill) |
+| Saves versioned + migrate (now v3) | ✅ | `store.ts` | probe loads v1 and v2 saves |
+| Live presence, camps, leaderboard, invites | 🟡 | `lib/server/*`, `app/api/*` | needs Supabase |
+| Payments (Flutterwave, Paystack backup), gold-only packs | 🟡 | `lib/pay.ts`, `app/api/flutterwave/*` | stand-in checks; needs real keys (move to Vercel Pro first) |
+| Report a problem, Privacy, Terms, Delete my data | 🟡 | `app/*`, `app/api/*` | pages load; delete needs Supabase |
+| Vercel deploy | ⬜ | — | owner to link the repo |
+| 3D kit items 4–8 (beam, night map, outfits, street touches, 3D venue) | ⬜ | — | not picked |
+
 ## 17. Decision log (newest first)
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-28 | v0.5.0: owner asked to use the PVC to Power "3D walk kit"; picked the suggested items 1–3 (mini-games, choices that come back, report card). The 3D city, Heat stars, patrol car and multiple roles were judged not to fit a turn-based label game | Ranked list, owner said "Implement your suggestions" |
+| 2026-11-28 | Mini-game bonus kept small (record ±1/session, mix ±2, release ±6 push, contract ±10 loyalty) and 0.5 = old result | First version moved skilled players to Major 9 weeks sooner and ₦76.6m at week 104 (+48%); now ₦60.6m (+15%) |
+| 2026-11-28 | One-sided contract clauses pay the label 5% more royalty but cost loyalty and bring a lawyer back later | A real choice: money now vs trust later (sim: one-sided only +2% cash) |
+| 2026-11-28 | Grades compare you with a careful player at the same week, not a fixed score | Fair at week 10 and week 156; careful ≈ B, sharp ≈ A, side-jobs only ≈ F |
+| 2026-11-28 | Next.js 16.4.3 → 16.4.6 (same version line) | Security patch; the build refused to run on 16.4.3 |
+| 2026-11-28 | Save version 3 (story log); old saves start with an empty story | Never break saves |
 | 2026-11-11 | v0.4.0: owner picked all 11 items of the improvement list | Campus to Camp lessons template |
 | 2026-11-11 | Hustle pay cut and capped by level; ₦1,000 per 1,000 streams; radio spins for charting songs; Major ₦45m, Continental ₦150m | Hustling out-earned making music (hustler ₦17.5m vs careful producer ₦5.4m at week 52) |
 | 2026-11-11 | Weekly living cost shown before it bites (banner + recap) | 22% of careful producers went broke without warning |
@@ -183,6 +217,18 @@ BASE_URL=http://localhost:3000 CHROMIUM_PATH=/opt/pw-browsers/chromium node scri
 
 ## 18. Current status
 
+- **v0.5.0 numbers** (life sim, 100 runs per row, median). Mini-games skipped (0.5) play exactly as v0.4; the follow-up events add a little:
+
+| Start · style | wk 104 cash v0.4 → v0.5 | Major by wk | Final grade |
+| --- | --- | --- | --- |
+| producer careful | ₦51.6m → ₦52.6m | 97 → 96 | B 83%, C 15% |
+| producer slacker | ₦3.8m → ₦6.0m | not reached | E 100% |
+| producer hustler only | ₦14.9m → ₦14.9m | never | F 100% |
+| dj careful | ₦52.6m → ₦53.1m | 96 → 95 | B 86% |
+| richkid careful | ₦76.6m → ₦78.8m | 76 → 77 | A 78% |
+
+  Mini-games played well (`SKILL=0.8`): producer careful ₦60.6m at week 104, Major week 88, grade A 22% / B 77%. Played badly (`SKILL=0.2`): ₦45.6m, Major week 104, B 43% / C 57%. One-sided contracts for everyone (`HARSH=1`): ₦53.6m, B 86%. Follow-ups per 3-year game (careful): 1–5 each, never more than 5. 0 stuck games, 0 folds. Balance bot: no stuck runs, no missing events.
+- **Phone checks v0.5** (simulated phone, Chrome with CPU slowed 4×, 360px): tap Record → take game open 178 ms; the take game runs at 59 fps; tap Sign → contract game open 330–369 ms; every mini-game finishes and does its action; with mini-games switched off, one tap does the action; contract game, report card and Profile have no sideways scroll; copy-to-share works; the ending shows the final grade; a version-2 save loads as version 3 with an empty story and plays on. Phone playtests pass for the poor and rich starts at 360 and 380px (tutorial, 3 more weeks with the take, fader and release games played, all tabs, no errors).
 - **v0.4.0 numbers** (life sim, 100 runs per row, median; producer = poor start, dj = middle, richkid = rich):
 
 | Start · style | Cash wk 26 | wk 52 | wk 104 | Ever broke | Major by wk |
@@ -204,6 +250,10 @@ BASE_URL=http://localhost:3000 CHROMIUM_PATH=/opt/pw-browsers/chromium node scri
 - Not linked to Vercel yet (owner will do it later).
 
 ## 19. What's next
+
+- [ ] Watch real players: do they skip the mini-games? If most skip, make them shorter; if most play, add one more (e.g. a beat-making rhythm tap).
+- [ ] More follow-ups for later events (masterclass, song leak, poach) and a second step on a few chains.
+- [ ] Optional from the 3D kit list (not picked yet): way-finding beam/arrow on the map (4), livelier night map (5), more outfits on map people (6), small street touches (7), a 3D walk-in view of one venue (8).
 
 - [ ] **Owner:** link the repo to a Vercel project; set env vars from `.env.example`; run `supabase/schema.sql` in Supabase; set the Flutterwave webhook URL and secret hash; set `AD_REPORT_SECRET`.
 - [ ] Real-phone playtest with a few people; watch `abk_retention` and `abk_funnel`.

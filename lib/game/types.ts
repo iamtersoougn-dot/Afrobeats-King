@@ -47,6 +47,8 @@ export interface Artist {
   lastReleaseWeek: number;
   look: ArtistLook;
   bio: string;
+  /** how their contract was written (contract mini-game): fair deals build loyalty, harsh ones come back later */
+  deal?: "fair" | "harsh";
 }
 
 export type SongStage = "recording" | "mixing" | "mastered" | "released";
@@ -170,7 +172,16 @@ export interface Player {
   calDay?: number; // days since 1 Jan 2026 at the start of this week
   uses?: Record<string, number>; // lifetime uses per action (Quick do, routines)
   routines?: string[];
+  /** What your choices caused: shown on the report card (newest last). Added in save version 3. */
+  story?: StoryLine[];
   ended?: { kind: "win" | "fold" | "time"; week: number; score: number; title: string; text: string };
+}
+
+export interface StoryLine {
+  week: number;
+  icon: string;
+  text: string;
+  tone: Tone;
 }
 
 export interface ActionResult {

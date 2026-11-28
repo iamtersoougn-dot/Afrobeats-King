@@ -19,6 +19,7 @@ import PlaceSheet from "./PlaceSheet";
 import Vignette from "./Vignette";
 import Sheets from "./Sheets";
 import Tour from "./Tour";
+import MiniGame from "./MiniGame";
 import LiveBeat from "./LiveBeat";
 
 const TABS: { id: TabId; icon: string; label: string }[] = [
@@ -88,6 +89,7 @@ export default function Shell() {
       </nav>
       {place && <PlaceSheet id={place} />}
       <Vignette />
+      <MiniGame />
       {sheet && <Sheets which={sheet} />}
       {/* remounts each time the tutorial starts, so its step counter starts fresh */}
       {tourOn && <Tour />}

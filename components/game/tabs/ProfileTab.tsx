@@ -8,6 +8,7 @@ import { naira, weekLabel } from "@/lib/game/util";
 import { CAMPS } from "@/lib/daily";
 import Figure, { toFigLook } from "@/components/world/Figure";
 import { Section } from "../ui";
+import ReportCard from "../ReportCard";
 
 interface Row {
   name: string;
@@ -133,6 +134,10 @@ export default function ProfileTab() {
             </div>
           ))}
         </div>
+      </Section>
+
+      <Section title="Report card">
+        <ReportCard p={p} />
       </Section>
 
       <Section title="Leaderboard">

@@ -1,4 +1,5 @@
-import { ACTIONS, actionLock, createPlayer, doAction, endWeek, payObligation, resolveEvent, signArtist, signLock, dropArtist, slots } from "../lib/game/engine";
+import { ACTIONS, actionLock, createPlayer, doAction, endWeek, payObligation, resolveEvent, score, signArtist, signLock, dropArtist, slots } from "../lib/game/engine";
+import { gradeFor } from "../lib/game/story";
 import { pickEvent } from "../lib/game/events";
 import { currentGoal } from "../lib/game/goals";
 import { LEVELS } from "../lib/game/data";
@@ -6,10 +7,13 @@ import type { Player, ProfileId } from "../lib/game/types";
 
 type Style = "careful" | "grinder" | "slacker" | "crammer" | "hustler";
 const RUNS = Number(process.env.RUNS ?? 150);
+// mini-games: SKILL=0.5 is "skipped" (plays exactly as before); HARSH=1 signs everyone on one-sided contracts
+const SKILL = Number(process.env.SKILL ?? 0.5);
+const DEAL = process.env.SKILL || process.env.HARSH ? { skill: SKILL, harsh: process.env.HARSH === "1" } : undefined;
 const MUSIC = ["release", "pro_mix", "mix", "pro_session", "record", "book_show", "shoot_video", "cliptok", "radio", "interview"];
 const HUSTLE = ["sell_beat", "mix_others", "dj"];
 const EXTRA = ["gist", "eat", "beat", "plugins", "network"];
-const act = (p: Player, id: string) => { const a = ACTIONS.find((x) => x.id === id)!; if (actionLock(p, a)) return false; return doAction(p, id).ok; };
+const act = (p: Player, id: string) => { const a = ACTIONS.find((x) => x.id === id)!; if (actionLock(p, a)) return false; return doAction(p, id, 1, SKILL).ok; };
 
 function week(p: Player, s: Style, w: number, earn: { music: number; hustle: number }) {
   const play = s === "slacker" ? 2 : s === "crammer" ? (w % 4 === 3 ? 40 : 0) : 40;
@@ -21,7 +25,7 @@ function week(p: Player, s: Style, w: number, earn: { music: number; hustle: num
       const best = [...p.candidates].sort((a, b) => b.talent + b.star - (a.talent + a.star))[0];
       const weakest = [...p.artists].sort((a, b) => a.talent + a.star - (b.talent + b.star))[0];
       if (best && weakest && p.artists.length >= slots(p) && best.talent + best.star > weakest.talent + weakest.star + 35) dropArtist(p, weakest.id);
-      for (const c of [...p.candidates].sort((a, b) => b.talent + b.star - (a.talent + a.star))) if (!signLock(p, c)) signArtist(p, c.id);
+      for (const c of [...p.candidates].sort((a, b) => b.talent + b.star - (a.talent + a.star))) if (!signLock(p, c)) signArtist(p, c.id, DEAL);
     }
   }
   for (let g = 0; g < 40 && n < play; g++) {
@@ -51,12 +55,16 @@ function week(p: Player, s: Style, w: number, earn: { music: number; hustle: num
 const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : NaN);
 const f = (n: number) => (Number.isNaN(n) ? "—" : Math.abs(n) >= 1e6 ? `₦${(n / 1e6).toFixed(1)}m` : `₦${Math.round(n / 1000)}k`);
 const evCount: Record<string, number[]> = {};
+const scoreRows: string[] = [];
 console.log("profile  style    | cash wk10  wk26   wk52   wk104 | ever broke | folds | stuck | Studio/Indie/Major wk | music ₦ vs hustle ₦ (median, whole run)");
 for (const profile of (process.env.PROFILES ?? "producer,dj,richkid").split(",") as ProfileId[]) for (const s of (process.env.STYLES ?? "careful,grinder,slacker,crammer,hustler").split(",") as Style[]) {
   const at: Record<number, number[]> = { 10: [], 26: [], 52: [], 104: [] };
   let broke = 0, folds = 0, stuck = 0;
   const lv: number[][] = [[], [], [], []];
   const mus: number[] = [], hus: number[] = [];
+  const sc: Record<number, number[]> = { 10: [], 26: [], 52: [], 104: [], 156: [] };
+  const grades: Record<string, number> = {};
+  const story: number[] = [];
   for (let i = 0; i < RUNS; i++) {
     const p = createPlayer({ name: "S", label: "S", profile, seed: `sim-${profile}-${s}-${i}` });
     const earn = { music: 0, hustle: 0 };
@@ -69,15 +77,22 @@ for (const profile of (process.env.PROFILES ?? "producer,dj,richkid").split(",")
       if (p.cash < 0) wasBroke = true;
       if (p.level > lvl) lv[p.level - 1].push(p.week);
       if (at[p.week] !== undefined) at[p.week].push(p.cash);
+      if (sc[p.week] !== undefined) sc[p.week].push(score(p));
       for (const [id, wk] of Object.entries(p.eventsSeen)) if (wk === p.week) seen[id] = (seen[id] ?? 0) + 1;
     }
     if (!p.ended) stuck++;
     if (wasBroke) broke++;
     if (p.ended?.kind === "fold") folds++;
     mus.push(earn.music); hus.push(earn.hustle);
+    if (p.ended) { const g = gradeFor(p.ended.score, p.ended.week, p.ended.kind === "win"); grades[g] = (grades[g] ?? 0) + 1; }
+    story.push(p.story?.length ?? 0);
     if (s === "careful") for (const [id, n] of Object.entries(seen)) (evCount[id] ??= []).push(n);
   }
+  scoreRows.push(`${profile.padEnd(8)} ${s.padEnd(8)} | ${[10, 26, 52, 104, 156].map((w) => String(Math.round(med(sc[w]) || 0)).padStart(6)).join(" ")} | ${"ABCDEF".split("").map((g) => `${g}${Math.round(((grades[g] ?? 0) / RUNS) * 100)}%`).join(" ")} | story lines ${med(story)}`);
   console.log(`${profile.padEnd(8)} ${s.padEnd(8)} | ${f(med(at[10]))} ${f(med(at[26]))} ${f(med(at[52]))} ${f(med(at[104]))} | ${Math.round((broke / RUNS) * 100)}% | ${folds} | ${stuck} | ${lv.slice(0, 3).map((x) => (x.length ? `${med(x)}(${Math.round((x.length / RUNS) * 100)}%)` : "—")).join(" / ")} | ${f(med(mus))} vs ${f(med(hus))}`);
 }
 console.log("\nEvents per 156-week game (careful style, median / max):");
 console.log(Object.entries(evCount).map(([id, xs]) => `${id} ${med(xs)}/${Math.max(...xs)}`).join(", "));
+
+console.log("\nScore (median) at weeks 10 / 26 / 52 / 104 / 156 | final grades | story lines on the report card:");
+for (const r of scoreRows) console.log(r);

@@ -11,11 +11,12 @@ import { chillOn } from "@/lib/game/select";
 import { aOrAn, naira } from "@/lib/game/util";
 import { SHOP, type ItemSlot } from "@/lib/products";
 import Figure, { toFigLook } from "@/components/world/Figure";
+import ReportCard from "./ReportCard";
 import { useSmooth } from "@/components/world/useEnv";
 import { Section, Sheet, toneText } from "./ui";
 import AdSheet from "./AdSheet";
 
-export const GAME_VERSION = "0.4.0";
+export const GAME_VERSION = "0.5.0";
 
 export default function Sheets({ which }: { which: Exclude<SheetId, null> }) {
   const close = useGame((s) => s.openSheet);
@@ -120,7 +121,10 @@ function RecapSheet({ onClose }: { onClose: () => void }) {
           <p className="text-[15px]">{p.ended.text}</p>
           <div className="font-display text-[34px] font-black text-danfo">{p.ended.score.toLocaleString()}</div>
           <p className="text-[13px] text-lilac">Final score{p.flags.chillEver ? " · 🌿 Chill life (not on the leaderboard)" : ""}</p>
-          <button className="btn btn-danfo" onClick={quit}>
+          <div className="text-left">
+            <ReportCard p={p} />
+          </div>
+          <button className="btn btn-ghost" onClick={quit}>
             Start a new label
           </button>
         </div>
@@ -161,6 +165,7 @@ function EventSheet({ onClose }: { onClose: () => void }) {
     );
   return (
     <Sheet title={ev.title} icon={ev.icon}>
+      {ev.followUp && <p className="mb-2 inline-block rounded-full bg-stage/20 px-2.5 py-1 text-[12px] font-bold text-stage">↩️ An earlier choice comes back</p>}
       <p className="text-[15px] leading-relaxed">{ev.text(p)}</p>
       <div className="grid gap-2 py-4">
         {ev.choices.map((c, i) => {
@@ -217,6 +222,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
         )}
         {row("Sound", "Small generated sounds. Off by default to save data and battery.", meta.sound, () => set("sound", !meta.sound))}
         {row("Show me to other players", "Your first name, label and look on the live map", meta.livePresence, () => set("livePresence", !meta.livePresence))}
+        {row("🎮 Mini-games", "Short skill games when you record, mix, release and sign. Off = one tap, normal result.", meta.minigames, () => set("minigames", !meta.minigames))}
         {p && row("🌿 Chill mode", "No game-over, no late fees, fewer setbacks. Chill labels don't go on the leaderboard.", !!p.chill, () => setChill(!p.chill))}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button

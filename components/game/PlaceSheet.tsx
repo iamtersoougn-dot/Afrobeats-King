@@ -73,6 +73,7 @@ export default function PlaceSheet({ id }: { id: PlaceId }) {
 
 export function ActionCard({ p, a }: { p: Player; a: ActionDef }) {
   const act = useGame((s) => s.act);
+  const start = useGame((s) => s.startAction);
   const toggle = useGame((s) => s.toggleRoutine);
   const why = actionLock(p, a);
   const cost = actionCost(p, a);
@@ -99,7 +100,7 @@ export function ActionCard({ p, a }: { p: Player; a: ActionDef }) {
       </div>
       <ResultStrip p={p} actionId={a.id} />
       <div className="mt-2 flex gap-2">
-        <button data-tour={`action-${a.id}`} className="btn btn-danfo min-w-0 flex-1 text-[14px]" disabled={!!why} onClick={() => act(a.id)}>
+        <button data-tour={`action-${a.id}`} className="btn btn-danfo min-w-0 flex-1 text-[14px]" disabled={!!why} onClick={() => start(a.id)}>
           {why ?? "Do it"}
         </button>
         {quick && !why && (
@@ -163,7 +164,7 @@ function ResultStrip({ p, actionId }: { p: Player; actionId: string }) {
 }
 
 function Candidates({ p }: { p: Player }) {
-  const sign = useGame((s) => s.sign);
+  const sign = useGame((s) => s.startSign);
   return (
     <Section title="Acts on stage tonight">
       <ul className="grid gap-2">
