@@ -16,6 +16,7 @@ import { fmtDate, nextFestival, seasonsOn, whenText } from "@/lib/kit/calendar";
 import { calDay } from "@/lib/game/select";
 import { aOrAn } from "@/lib/game/util";
 import WorldView from "@/components/world/WorldView";
+import { useSyncExternalStore } from "react";
 import { useFrameCheck, useNow } from "@/components/world/useEnv";
 import { Bar, Sheet } from "../ui";
 
@@ -31,7 +32,11 @@ export function placeCounts(p: Player): Partial<Record<PlaceId, number>> {
 export default function HomeTab() {
   const p = useGame((s) => s.player)!;
   // a pop-up covers the map: pause its animations (and don't measure the frame rate then)
-  const covered = useGame((s) => !!s.place || !!s.sheet || !!s.vignette);
+  const covered = useGame((s) => !!s.place || !!s.sheet || !!s.vignette || s.street);
+  const openStreet = useGame((s) => s.openStreet);
+  const touring = useGame((s) => s.tour !== null);
+  // only phones that can draw 3D get the Street button
+  const canWalk = useSyncExternalStore(noopSub, hasWebgl, () => false);
   useFrameCheck(!covered);
   const here = useGame((s) => s.here);
   const meta = useGame((s) => s.meta);
@@ -150,6 +155,11 @@ export default function HomeTab() {
         <button className="btn btn-ghost h-12 w-12 shrink-0 flex-col gap-0 p-0 text-[18px] leading-none" onClick={() => setPlacesOpen(true)} aria-label="Places">
           🧭<span className="text-[9.5px] font-bold">Places</span>
         </button>
+        {canWalk && !touring && (
+          <button className="btn btn-ghost h-12 w-12 shrink-0 flex-col gap-0 p-0 text-[18px] leading-none" onClick={() => openStreet(true)} aria-label="Walk the streets (3D)" data-street-open>
+            🚶<span className="text-[9.5px] font-bold">Street</span>
+          </button>
+        )}
         <button data-tour="end-turn" className={`btn h-12 min-w-0 flex-1 whitespace-nowrap text-[15px] ${tired ? "btn-danfo pulse-ring" : "btn-danfo"}`} onClick={() => endTurn()}>
           🌙 End week
         </button>
@@ -250,3 +260,17 @@ function NeedsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+
+const noopSub = () => () => {};
+let webgl: boolean | null = null;
+function hasWebgl() {
+  if (webgl === null) {
+    try {
+      const c = document.createElement("canvas");
+      webgl = !!(c.getContext("webgl2") || c.getContext("webgl"));
+    } catch {
+      webgl = false;
+    }
+  }
+  return webgl;
+}

@@ -4,7 +4,7 @@
 > **Update it at the end of every session:** add new decisions and refresh "Current status" and "What's next".
 > Built on the "Naija life-sim kit" from Campus to Camp (`iamtersoougn-dot/campus-to-camp`) and Japa Journey (`iamtersoougn-dot/japa-journey`). Those repos are the reference for **systems and code patterns only**, never for names, places, art or story.
 
-Last updated: 2026-11-28 · Version: **v0.5.0** (mini-games, choices that come back, report card)
+Last updated: 2026-11-30 · Version: **v0.6.0** (Street mode: GTA-style 3D streets)
 Repo: `iamtersoougn-dot/Afrobeats-King` (main) · Hosting: Vercel free plan for testing (owner decides when to move to a paid/commercial host)
 
 ---
@@ -117,6 +117,25 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 - Phone-first: 360–380px, 44px tap targets, no sideways scroll (playtest checks all three). Sound is generated and off by default.
 - Crash screen with "Back to the map" and "Report a problem"; the last 5 errors go with reports.
 
+## 12b. Street mode (v0.6, GTA-style 3D)
+
+A **🚶 Street** button on Home (hidden in the tutorial and on phones without 3D) opens a walkable 3D Lagos neighbourhood. The 2D map stays the main way to play; Street mode is a second way to get around, with the same places, money and save. three.js 0.180 (MIT, npm) loads **only when Street mode opens** (its own ~138 KB gzipped chunk).
+
+- **City** (`lib/street/city.ts`, pure, fixed seed): 4×4 road grid, 144 m across; every place has a building and door in the block nearest its 2D-map position; filler houses with painted walls, rusty zinc gable roofs, barred windows, doors, shop signboards (fictional names), show posters, gutters; lamps, electric poles with transformers, palms, umbrella stalls, bins, a plaza with a radio kiosk, rush-jobs board, puff-puff stall, benches, a football and chickens. Box colliders with heights.
+- **People** (`components/street/people.ts`): built in code from rounded shapes, bending elbows and knees, walk cycle with body bob, breathing, head turns to watch you, a talking gesture, sitting and riding poses, dancing. Outfits: tee, short sleeves, vest, kaftan, wrapper; cap, headtie, beret; ankara print; a lighter version for crowds. Your boss wears your look (agbada → kaftan, ankara suit → ankara, cap).
+- **Controls**: yellow MOVE buttons bottom left (▲▼◀▶, move relative to the camera), LOOK buttons bottom right (↺ ↻ turn, ⤒ ⤓ up/down), drag anywhere to look, one yellow action button when you're near something, 👁 View button (Auto → 1st → 3rd), 🗺️ Map to go back. Keyboard: W A S D / arrows, E action, V view, Z C turn, R F look up/down.
+- **Camera**: third person behind you on the street (never through walls: it pulls in and rises over your shoulder), **first person inside buildings automatically**, chase camera on an okada or in your car. Big moments: the camera turns to the vocal booth when a recording take starts, and to the stage at the bar, The Sanctuary, Lagoon FM and the Creator house.
+- **Doors**: walk to any place's door and tap Enter: a first-person room for that place (studio with desk, screens and glass booth; bar and Sanctuary with stage, lights and crowd; Lagoon FM with ON AIR; Mama Put with pots and benches; Yaba Hub laptops; law and bank counters; Creator house ring light and dancers) and that place's normal menu opens. 📋 reopens the menu, 🚪 Leave goes back out. Locked places show 🔒.
+- **Finding your way**: a yellow light beam on the target door, an arrow with name and distance at the top, a minimap (roads, places, you, target, bloggers, the busker). Target = your rush job, else the yellow board's place.
+- **Getting around** (`lib/game/street.ts`): okada ₦500 a ride (×2.4 walking speed, chase cam, Get off anywhere), danfo ₦200 quick travel between 5 stops (Ojuelegba, Yaba, Surulere, Ikeja Along, VI), your own car from the Tokunbo lot (₦1.5m in-game naira, Studio label and up, **never gold**; ×3.2 speed; stays parked where you leave it). Danfos drive loops; one that reaches you honks and pushes you aside.
+- **Side jobs**: rush-jobs board in the plaza. Courier runs (deliver to a place before the clock runs out: distance ÷ 5 m/s + 14 s; pays ₦6,000 + ₦2,500 × label level on time, ⚡ −8; 3 a week). "Rush the master to Lagoon FM" once per fresh single (released in the last 3 weeks): +15 first-week push on time.
+- **Busker**: most weeks (70%) someone sings on one of four corners. Listen: they join your Open-mic list with +8 loyalty (you found them first), and you can sign them on the spot (contract mini-game).
+- **Roadside snacks**: puff-puff & zobo ₦800, ⚡ +10, 3 a week. **Radio kiosk**: stand near it for a news ticker (No. 1 song, the hot genre, your song's place).
+- **Paparazzi stars** (instead of police stars): 1 per 12 hype above 45 plus 1 per 25 payola heat, up to 5. Bloggers with cameras follow you. If they reach you: give a quick interview (+hype, but with heat 40+ there's a 50% chance they ask about payola: −4 rep) or "No comment" (−1 rep). Lose them (all 38 m away for 5 s) or duck into a building: +1 cred. Either way they're gone for the week.
+- **Atmosphere**: sky colour, sun and fog follow the Lagos clock (morning, day, dusk, night with stars, glowing lamps, lit windows, a warm street light around you at night), clouds, dust at your feet, smoke from the cooking pot, a waving green-white-green flag on Lagoon FM.
+- **Speed**: static city merged into a few dozen draw calls; walkers and traffic fewer on low quality; drawn at 4 frames a second under a pop-up; Smooth mode or a cheap phone starts on light graphics; if the first seconds run under 32 fps it drops shadows and extra lights by itself with a short notice; phones without 3D never see the button.
+- **Saves**: save version 4 adds `player.car`; where you stood, your View choice and where your car is parked live in `meta.street`. Old saves load with no car.
+
 ## 13. Coming back and playing together
 
 - **Live map**: other bosses appear at the place they're at (first name, label, look); tap to wave. Notice board with set phrases only. Heartbeat ~45 s while active, half speed after 2 idle minutes, none after 5 or in a hidden tab; only changes are fetched; server can slow everyone (`LIVE_INTERVAL_SEC`) or switch it off (`LIVE_OFF=1`).
@@ -137,16 +156,17 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 
 | Area | Files |
 | --- | --- |
-| Rules (pure, no React) | `lib/game/engine.ts` (create, actions, signing, obligations, shows, endWeek, levels, endings), `story.ts` (story log, follow-up scheduling, grades), `select.ts`, `music.ts`, `artists.ts`, `events.ts`, `goals.ts`, `meta.ts` (quests, achievements, needs, task sorting), `names.ts`, `data.ts`, `kit.config.ts`, `rng.ts`, `util.ts`, `types.ts` |
+| Rules (pure, no React) | `lib/game/engine.ts` (create, actions, signing, obligations, shows, endWeek, levels, endings), `story.ts` (story log, follow-up scheduling, grades), `street.ts` (Street mode rules: rides, car, snacks, rush jobs, busker, paparazzi), `lib/street/city.ts` (Street mode layout and collisions), `select.ts`, `music.ts`, `artists.ts`, `events.ts`, `goals.ts`, `meta.ts` (quests, achievements, needs, task sorting), `names.ts`, `data.ts`, `kit.config.ts`, `rng.ts`, `util.ts`, `types.ts` |
 | Shared kit | `lib/kit/` (calendar, chill, routines; copied from Campus to Camp unchanged) |
-| State | `lib/store.ts` (zustand, saved as `abk-save-v1`, version 3 with `migratePlayer`; v3 adds `player.story`, optional `artist.deal`, `meta.minigames`; the open mini-game is not saved) |
+| State | `lib/store.ts` (zustand, saved as `abk-save-v1`, version 4 with `migratePlayer`; v3 adds `player.story`, optional `artist.deal`, `meta.minigames`; v4 adds `player.car`, `meta.street`; the open mini-game and Street mode itself are not saved) |
 | Client services | `lib/liveClient.ts`, `lib/live.ts`, `lib/daily.ts`, `lib/season.ts`, `lib/products.ts`, `lib/pay.ts`, `lib/ads.ts`, `lib/sponsors.ts`, `lib/analytics.ts`, `lib/sound.ts`, `lib/device.ts` |
 | Screens | `components/game/` (Game, Creation, Shell, Tour, PlaceSheet, Vignette, MiniGame, ReportCard, Sheets, AdSheet, LiveBeat, ErrorBoundary, `tabs/*`) |
 | World | `components/world/` (WorldView map, buildings, Figure with poses, scenes + ACT table, usePanZoom, useEnv clock and Smooth mode) |
+| Street mode (3D) | `components/street/` (`StreetMode.tsx` buttons, arrow, minimap, pop-ups; `world.ts` three.js scene, camera, vehicles, traffic, paparazzi, interiors; `people.ts` people built in code) |
 | Server | `lib/server/*`, `app/api/*` (live, wave, board, camps, ambassador, referral, entitlements, leaderboard, report, track, privacy/delete, flutterwave/*, paystack/*, advertise) |
 | Pages | `/` game, `/advertise`, `/advertise/report`, `/privacy`, `/terms` |
 | Database | `supabase/schema.sql` (all tables `abk_*`, RLS on, views `abk_retention`, `abk_funnel`, `abk_revenue`, `abk_ad_inbox`, `abk_ad_report`, `abk_reports_inbox`, daily clean-up) |
-| Tests | `scripts/balance.ts` (`npm run balance`), `scripts/lifesim.ts` (`npx tsx scripts/lifesim.ts`, RUNS=100: 3 backgrounds × careful/grinder/slacker/crammer/hustler; money at weeks 10/26/52/104, broke %, folds, stuck, music vs hustle ₦, event repeats, score and final grade spread, story lines; `SKILL=0.8` plays the mini-games well, `SKILL=0.2` badly, `HARSH=1` signs everyone on one-sided contracts), `scripts/playtest.mjs` (Playwright; checks the tutorial counter and plays every mini-game it meets) |
+| Tests | `scripts/balance.ts` (`npm run balance`), `scripts/lifesim.ts` (`npx tsx scripts/lifesim.ts`, RUNS=100: 3 backgrounds × careful/grinder/slacker/crammer/hustler; money at weeks 10/26/52/104, broke %, folds, stuck, music vs hustle ₦, event repeats, score and final grade spread, story lines; `SKILL=0.8` plays the mini-games well, `SKILL=0.2` badly, `HARSH=1` signs everyone on one-sided contracts), `STREET=1` plays the street every week), `scripts/playtest.mjs` (Playwright; checks the tutorial counter and plays every mini-game it meets), `scripts/street-test.mjs` (Street mode: walk, look, view, doors, okada, danfo, snacks, rush job, car, busker, paparazzi at night, 4× slow CPU; screenshots in `playtest-shots/street/`) |
 
 Conventions: rules work on `structuredClone(player)` and the store applies results; React 19 lint is strict (render never reads the clock: use `useNow()`); read `node_modules/next/dist/docs/` before new Next APIs (`searchParams` is a Promise); no secrets or personal emails in code (`.env.example` lists names only); commit as the GitHub no-reply address.
 
@@ -158,6 +178,7 @@ npm run lint && npx tsc --noEmit && npm run build
 npm run balance                      # RUNS=200 for a bigger sample
 npm start                            # http://localhost:3000
 BASE_URL=http://localhost:3000 CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/playtest.mjs   # PROFILE=richkid for the other start
+SAVE=saves.json BASE_URL=http://localhost:3000 CHROMIUM_PATH=/opt/pw-browsers/chromium node scripts/street-test.mjs   # needs a mid-game save { mid }; WIDTH=360
 ```
 
 ## 16b. Build matrix
@@ -177,17 +198,31 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 | Tutorial with correct counter, level welcome cards | ✅ | `Tour.tsx`, `Sheets.tsx` | playtest |
 | Map drawn once, paused under pop-ups, Smooth mode | ✅ / 🟡 | `components/world/*` | probe; frame-rate trigger needs a real cheap phone |
 | Chill mode, seasons, routines (shared kit) | ✅ | `lib/kit/*` | balance bot (chill) |
-| Saves versioned + migrate (now v3) | ✅ | `store.ts` | probe loads v1 and v2 saves |
+| Saves versioned + migrate (now v4) | ✅ | `store.ts` | probe loads v1 and v2 saves; street test uses v4 |
+| Street mode: 3D city, doors to every place, interiors | ✅ v0.6 | `components/street/*`, `lib/street/city.ts` | street test (360 and 380px) |
+| Street mode: MOVE/LOOK buttons, drag, keyboard, View button, auto 1st person indoors, chase cam, walls never block the camera | ✅ v0.6 | `StreetMode.tsx`, `world.ts` | street test |
+| Street mode: beam, arrow, minimap | ✅ v0.6 | `StreetMode.tsx` | street test |
+| Street mode: okada, danfo, own car | ✅ v0.6 | `street.ts`, `world.ts` | street test; life sim |
+| Street mode: rush jobs, master run, busker, snacks, radio kiosk | ✅ v0.6 | `street.ts` | street test; life sim `STREET=1` |
+| Street mode: paparazzi stars | ✅ v0.6 | `street.ts`, `world.ts` | street test (night) |
+| Street mode: day/night, crowds, traffic, chickens, football, smoke, flag | ✅ v0.6 | `world.ts`, `people.ts` | screenshots |
+| Street mode speed on real phones | 🟡 | `world.ts` | only measured in a software-3D test browser; needs a real cheap Android |
 | Live presence, camps, leaderboard, invites | 🟡 | `lib/server/*`, `app/api/*` | needs Supabase |
 | Payments (Flutterwave, Paystack backup), gold-only packs | 🟡 | `lib/pay.ts`, `app/api/flutterwave/*` | stand-in checks; needs real keys (move to Vercel Pro first) |
 | Report a problem, Privacy, Terms, Delete my data | 🟡 | `app/*`, `app/api/*` | pages load; delete needs Supabase |
 | Vercel deploy | ⬜ | — | owner to link the repo |
-| 3D kit items 4–8 (beam, night map, outfits, street touches, 3D venue) | ⬜ | — | not picked |
+| 3D kit items 4–8 (beam, night map, outfits, street touches, 3D venue) | ✅ v0.6 | in Street mode | covered by Street mode |
 
 ## 17. Decision log (newest first)
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-30 | v0.6.0: Street mode, GTA-style 3D streets next to the map (owner: "add GTA style mechanics… first and second person view… buttons for movement and view"; then "Finish all steps starting with 1"). "Second person" read as third person (camera behind you); first person indoors | Owner request; keeps the map and every rule, adds a way to play |
+| 2026-11-30 | three.js 0.180 from npm, loaded only when Street mode opens | Free (MIT); the map stays as light as before |
+| 2026-11-30 | Paparazzi stars instead of police stars; no crime mechanics | Keeps the game about music, not crime |
+| 2026-11-30 | Car costs in-game naira only (₦1.5m, Studio label+), never gold | Fair to free players; nothing that speeds progress is sold |
+| 2026-11-30 | Rush jobs capped at 3 a week and cost energy | Life sim: they rescue casual players (broke 36% → 4%) but a careful player who does them every week ends lower (₦52.6m → ₦45.5m at week 104), so they're a choice, not a must |
+| 2026-11-30 | Colours passed to three.js as `hsl(h, s%, l%)` with commas | Space-separated hsl made every outfit white |
 | 2026-11-28 | v0.5.0: owner asked to use the PVC to Power "3D walk kit"; picked the suggested items 1–3 (mini-games, choices that come back, report card). The 3D city, Heat stars, patrol car and multiple roles were judged not to fit a turn-based label game | Ranked list, owner said "Implement your suggestions" |
 | 2026-11-28 | Mini-game bonus kept small (record ±1/session, mix ±2, release ±6 push, contract ±10 loyalty) and 0.5 = old result | First version moved skilled players to Major 9 weeks sooner and ₦76.6m at week 104 (+48%); now ₦60.6m (+15%) |
 | 2026-11-28 | One-sided contract clauses pay the label 5% more royalty but cost loyalty and bring a lawyer back later | A real choice: money now vs trust later (sim: one-sided only +2% cash) |
@@ -217,6 +252,17 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 ## 18. Current status
 
+- **v0.6.0 Street mode** (life sim, 100 runs per row, median; `STREET=1` does the master run, 3 rush jobs (1 in 5 late), snacks, the busker and paparazzi interviews every week):
+
+| Start · style | wk 104 cash without → with street | Major by wk | Ever broke |
+| --- | --- | --- | --- |
+| producer careful | ₦52.6m → ₦45.5m | 96 → 104 | 0% → 0% |
+| producer slacker | ₦6.0m → ₦12.1m | — | 36% → 4% |
+| producer hustler only | ₦14.9m → ₦13.1m | never | 0% |
+| richkid careful | ₦78.8m → ₦65.8m | 77 → 84 | 0% |
+
+  Rush jobs earn about ₦3.6m over a 3-year game. 0 stuck games. Balance bot: no stuck runs, no missing events.
+- **Street test** (headless Chrome with software 3D, 360 and 380px): walk 4.7 m in 1.5 s with ▲, look buttons turn the camera, View → 1st, enter Surulere Sound in first person with its menu, leave, okada 10 m in 1.5 s (₦500), danfo moves you 51 m (₦200), puff-puff ⚡ 80 → 90, courier job delivered on time (+₦11,000), car bought and driven 10–11 m in 1.5 s and left parked, busker found and signed through the contract game, 4 paparazzi stars at night, bloggers caught a still player, interview cleared them, position saved on the way out, no page errors, no sideways scroll. Per frame: game logic 0.4–2 ms; drawing is slow in the test browser because it draws 3D in software (7–16 fps there; 22–24 fps with the CPU slowed 4× after it switched itself to light graphics). Real phones draw with their graphics chip, so they should be much faster, but this still needs a real cheap Android. Opening Street mode takes ~3 s on a 4× slowed CPU (downloading and building the city).
 - **v0.5.0 numbers** (life sim, 100 runs per row, median). Mini-games skipped (0.5) play exactly as v0.4; the follow-up events add a little:
 
 | Start · style | wk 104 cash v0.4 → v0.5 | Major by wk | Final grade |
@@ -250,6 +296,9 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 - Not linked to Vercel yet (owner will do it later).
 
 ## 19. What's next
+
+- [ ] Try Street mode on a real cheap Android phone (frame rate, battery, the buttons with thumbs) and with a few players.
+- [ ] Street mode: more interiors detail, artists you've signed walking around, show nights at The Sanctuary in 3D, sound (footsteps, danfo horn, radio).
 
 - [ ] Watch real players: do they skip the mini-games? If most skip, make them shorter; if most play, add one more (e.g. a beat-making rhythm tap).
 - [ ] More follow-ups for later events (masterclass, song leak, poach) and a second step on a few chains.

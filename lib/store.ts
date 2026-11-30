@@ -79,7 +79,10 @@ export interface Meta {
   autoSmooth: boolean; // Smooth mode switched on by the frame-rate check
   smoothNoticed: boolean; // the "Smooth mode is on" notice was shown
   minigames: boolean; // play the short mini-games on music actions and contracts (off = one tap, as before)
+  /** Street mode: where you were standing and which view you chose (not game state, just comfort) */
+  street?: { x: number; z: number; h: number; view: StreetView; car?: { x: number; z: number; h: number } | null };
 }
+export type StreetView = "auto" | "first" | "third";
 
 const freshMeta = (): Meta => ({
   installId: "",
@@ -135,6 +138,8 @@ interface State {
   vignette: Vignette | null;
   /** a mini-game waiting to be played before an action or a signing (not saved) */
   mini: Mini | null;
+  /** Street mode (3D) is open (not saved) */
+  street: boolean;
   busy: boolean;
   hydrated: boolean;
 
@@ -161,6 +166,11 @@ interface State {
   startSign: (id: string) => void;
   /** a mini-game ended: skill 0..1 (0.5 when skipped) */
   finishMini: (skill: number, harsh?: boolean) => void;
+  /** open or close Street mode */
+  openStreet: (on: boolean) => void;
+  /** run a Street-mode rule (lib/game/street.ts) on the saved game and show what changed */
+  streetAct: (fn: (p: Player) => ActionResult, quiet?: boolean) => ActionResult;
+  saveStreet: (s: NonNullable<Meta["street"]>) => void;
   drop: (id: string) => ActionResult;
   pay: (id: string) => ActionResult;
   choose: (i: number) => void;
@@ -221,6 +231,8 @@ export function migratePlayer(p: Player): Player {
   q.stats = { ...q.stats, shows: q.stats.shows ?? 0, sellouts: q.stats.sellouts ?? 0, videos: q.stats.videos ?? 0 };
   // version 3: report-card story (older games start with an empty story)
   q.story ??= [];
+  // version 4: Street mode car (older games don't own one)
+  q.car ??= false;
   q.v = SAVE_VERSION;
   return q;
 }
@@ -303,6 +315,7 @@ export const useGame = create<State>()(
         flash: {},
         vignette: null,
         mini: null,
+        street: false,
         busy: false,
         hydrated: false,
 
@@ -358,7 +371,7 @@ export const useGame = create<State>()(
           analytics("life_start", { profile: o.profile, camp: o.camp, chill: !!o.chill });
         },
 
-        quitGame: () => set({ player: null, sheet: null, place: null, vignette: null, mini: null, tour: null, tab: "home" }),
+        quitGame: () => set({ player: null, sheet: null, place: null, vignette: null, mini: null, street: false, tour: null, tab: "home" }),
 
         startAction: (id) => {
           const p = get().player;
@@ -382,6 +395,21 @@ export const useGame = create<State>()(
           }
           set({ mini: { id: uid++, kind: "contract", artistId: id } });
         },
+        openStreet: (on) => {
+          set({ street: on, place: on ? null : get().place, vignette: null });
+          if (on) analytics("street_open", {});
+        },
+        streetAct: (fn, quiet = false) => {
+          let res: ActionResult = { ok: false, text: "", tone: "bad", deltas: {} };
+          mutate((p) => (res = fn(p)));
+          if (res.ok) {
+            showChips(res.deltas);
+            if (!quiet) get().toast({ icon: res.tone === "bad" ? "😬" : res.tone === "good" ? "✅" : "🛵", title: res.text, tone: res.tone === "good" ? "good" : res.tone === "bad" ? "bad" : "neutral" });
+            if ((res.deltas.cash ?? 0) > 0) sfx.coin();
+          } else get().toast({ icon: "🚫", title: res.text, tone: "bad" });
+          return res;
+        },
+        saveStreet: (st) => set((s) => ({ meta: { ...s.meta, street: st } })),
         finishMini: (skill, harsh = false) => {
           const m = get().mini;
           set({ mini: null });

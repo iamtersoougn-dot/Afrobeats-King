@@ -16,7 +16,7 @@ import { artistById, calDay, chillOn, effectsNow, latestRelease, netWorth, relea
 import type { ActionResult, Artist, BossLook, Deltas, Obligation, PlaceId, Player, ProfileId, Tone, WeekRecap } from "./types";
 import { aOrAn, applyDeltas, clamp, naira, streamsText } from "./util";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const clone = <T,>(x: T): T => structuredClone(x);
 
 // ───────── Create ─────────
@@ -77,6 +77,7 @@ export function createPlayer(o: NewGameOpts): Player {
     uses: {},
     routines: [],
     story: [],
+    car: false,
   };
   tickNpc(p, 1);
   p.candidates = candidatesFor(p, 1);

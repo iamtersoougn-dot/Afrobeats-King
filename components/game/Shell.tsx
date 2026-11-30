@@ -20,6 +20,10 @@ import Vignette from "./Vignette";
 import Sheets from "./Sheets";
 import Tour from "./Tour";
 import MiniGame from "./MiniGame";
+import dynamic from "next/dynamic";
+
+// Street mode (3D) loads only when opened, so the game itself stays light
+const StreetMode = dynamic(() => import("@/components/street/StreetMode"), { ssr: false });
 import LiveBeat from "./LiveBeat";
 
 const TABS: { id: TabId; icon: string; label: string }[] = [
@@ -37,6 +41,7 @@ export default function Shell() {
   const tourOn = useGame((s) => s.tour !== null);
   const sheet = useGame((s) => s.sheet);
   const meta = useGame((s) => s.meta);
+  const street = useGame((s) => s.street);
   const setTab = useGame((s) => s.setTab);
   const openSheet = useGame((s) => s.openSheet);
   const openPlace = useGame((s) => s.openPlace);
@@ -87,6 +92,7 @@ export default function Shell() {
           </button>
         ))}
       </nav>
+      {street && <StreetMode />}
       {place && <PlaceSheet id={place} />}
       <Vignette />
       <MiniGame />
@@ -135,7 +141,7 @@ function Floats() {
   const floats = useGame((s) => s.floats);
   if (!floats.length) return null;
   return (
-    <div className="pointer-events-none relative z-40 h-0" aria-live="polite">
+    <div className="pointer-events-none relative z-[47] h-0" aria-live="polite">
       <div className="absolute left-0 right-0 top-1 flex flex-wrap justify-center gap-1 px-3">
         {floats.map((f) => (
           <span key={f.id} className={`float-up rounded-full bg-night-2/95 px-2.5 py-1 text-[13px] font-extrabold shadow-lg ${toneText[f.tone]}`}>

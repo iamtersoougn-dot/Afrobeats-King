@@ -174,6 +174,8 @@ export interface Player {
   routines?: string[];
   /** What your choices caused: shown on the report card (newest last). Added in save version 3. */
   story?: StoryLine[];
+  /** Owns a car for Street mode (bought with in-game naira). Added in save version 4. */
+  car?: boolean;
   ended?: { kind: "win" | "fold" | "time"; week: number; score: number; title: string; text: string };
 }
 

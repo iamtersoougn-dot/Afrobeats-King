@@ -1,5 +1,6 @@
 import { ACTIONS, actionLock, createPlayer, doAction, endWeek, payObligation, resolveEvent, score, signArtist, signLock, dropArtist, slots } from "../lib/game/engine";
 import { gradeFor } from "../lib/game/story";
+import { busker, buySnack, courierOffer, finishJob, masterOffer, papCaught, papStars, scoutBusker, snackLock } from "../lib/game/street";
 import { pickEvent } from "../lib/game/events";
 import { currentGoal } from "../lib/game/goals";
 import { LEVELS } from "../lib/game/data";
@@ -9,6 +10,10 @@ type Style = "careful" | "grinder" | "slacker" | "crammer" | "hustler";
 const RUNS = Number(process.env.RUNS ?? 150);
 // mini-games: SKILL=0.5 is "skipped" (plays exactly as before); HARSH=1 signs everyone on one-sided contracts
 const SKILL = Number(process.env.SKILL ?? 0.5);
+// Street mode: STREET=1 plays the street every week (rush jobs, the master run, snacks, the busker, paparazzi)
+const STREET_ON = process.env.STREET === "1";
+const streetEarn: number[] = [];
+let streetNow = 0;
 const DEAL = process.env.SKILL || process.env.HARSH ? { skill: SKILL, harsh: process.env.HARSH === "1" } : undefined;
 const MUSIC = ["release", "pro_mix", "mix", "pro_session", "record", "book_show", "shoot_video", "cliptok", "radio", "interview"];
 const HUSTLE = ["sell_beat", "mix_others", "dj"];
@@ -18,6 +23,20 @@ const act = (p: Player, id: string) => { const a = ACTIONS.find((x) => x.id === 
 function week(p: Player, s: Style, w: number, earn: { music: number; hustle: number }) {
   const play = s === "slacker" ? 2 : s === "crammer" ? (w % 4 === 3 ? 40 : 0) : 40;
   let n = 0;
+  if (play && STREET_ON) {
+    if (papStars(p) > 0) papCaught(p, true);
+    if (busker(p)) scoutBusker(p);
+    if (!snackLock(p) && p.energy < 70) buySnack(p);
+    const m = masterOffer(p);
+    if (m) finishJob(p, m, true);
+    for (let k = 0; k < 3; k++) {
+      const j = courierOffer(p);
+      if (!j) break;
+      const c0 = p.cash;
+      finishJob(p, j, (w * 7 + k) % 5 !== 0); // late about 1 in 5
+      streetNow += p.cash - c0;
+    }
+  }
   // pay what's due, sign if room (all styles that act)
   if (play) {
     for (const o of [...p.obligations].sort((a, b) => a.dueWeek - b.dueWeek)) if (o.amount > 0 && o.dueWeek <= p.week + 1) payObligation(p, o.id);
@@ -68,6 +87,7 @@ for (const profile of (process.env.PROFILES ?? "producer,dj,richkid").split(",")
   for (let i = 0; i < RUNS; i++) {
     const p = createPlayer({ name: "S", label: "S", profile, seed: `sim-${profile}-${s}-${i}` });
     const earn = { music: 0, hustle: 0 };
+    streetNow = 0;
     let wasBroke = false;
     const seen: Record<string, number> = {};
     for (let w = 0; w < 160 && !p.ended; w++) {
@@ -84,6 +104,7 @@ for (const profile of (process.env.PROFILES ?? "producer,dj,richkid").split(",")
     if (wasBroke) broke++;
     if (p.ended?.kind === "fold") folds++;
     mus.push(earn.music); hus.push(earn.hustle);
+    if (STREET_ON) streetEarn.push(streetNow);
     if (p.ended) { const g = gradeFor(p.ended.score, p.ended.week, p.ended.kind === "win"); grades[g] = (grades[g] ?? 0) + 1; }
     story.push(p.story?.length ?? 0);
     if (s === "careful") for (const [id, n] of Object.entries(seen)) (evCount[id] ??= []).push(n);
@@ -96,3 +117,5 @@ console.log(Object.entries(evCount).map(([id, xs]) => `${id} ${med(xs)}/${Math.m
 
 console.log("\nScore (median) at weeks 10 / 26 / 52 / 104 / 156 | final grades | story lines on the report card:");
 for (const r of scoreRows) console.log(r);
+
+if (STREET_ON) console.log(`\nStreet rush jobs earned (median per 3-year game): ${f(med(streetEarn))}`);
