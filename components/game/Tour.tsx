@@ -19,18 +19,13 @@ const sel = (v: string) => `[data-tour="${v}"]`;
 
 function steps(p: Player): Step[] {
   return [
-    { id: "intro", title: `Welcome to Lagos, ${p.name}! 🎶`, body: `${p.label} starts today. Let's play your first week together: sign an artist, record, earn some cash, then end the week. About a minute.`, mode: "next" },
-    { id: "stats", target: sel("hud-stats"), title: "Your stats", body: "💰 Cash pays for everything. ⚡ Energy is used by every activity. 🔥 Hype is your buzz, ⭐ Rep is respect, 🪙 Gold is for looks.", mode: "next" },
-    { id: "goal", target: sel("goal"), title: "Your next move", body: "This yellow board always shows the one thing to do next, with its deadline. Tap it any time to go straight there.", mode: "next" },
+    { id: "intro", target: sel("goal"), title: `Welcome to Lagos, ${p.name}! 🎶`, body: `${p.label} starts today. This yellow board always shows your next move: tap it any time. Up top: 💰 cash, ⚡ energy, 🔥 hype, ⭐ rep, 🪙 gold.`, mode: "next" },
     { id: "bar", target: sel("place-bar"), title: "Go to the Open-mic bar", body: "New acts perform here every week. Tap the bar on the map.", mode: "tap" },
     { id: "sign", target: '[data-tour="sign-artist"]:not([disabled])', title: "Sign your first artist", body: "Pick an act and sign them. You pay half the advance now; the rest is due at the Law office in 3 weeks.", mode: "tap", skip: (q) => q.artists.length > 0 },
-    { id: "close1", target: sel("sheet-close"), title: "Back to the map", body: "Close the bar.", mode: "tap" },
-    { id: "base", target: sel("place-base"), title: "Go home to record", body: "Your base has a free studio setup. Tap it.", mode: "tap" },
+    { id: "base", target: sel("place-base"), title: "Go home to record", body: "Your base has a free studio setup. Tap it on the map.", mode: "tap" },
     { id: "record", target: sel("action-record"), title: "Record a session", body: "A song takes 3 sessions, then mix & master, then release on Friday. Watch your stats change.", mode: "tap" },
-    { id: "close2", target: sel("sheet-close"), title: "Now earn some cash", body: "Close your base.", mode: "tap" },
-    { id: "hub", target: sel("place-hub"), title: "Yaba Hub", body: "Upcoming artists buy beats here. Tap Yaba Hub.", mode: "tap" },
+    { id: "hub", target: sel("place-hub"), title: "Now earn some cash", body: "Upcoming artists buy beats at Yaba Hub. Tap it.", mode: "tap" },
     { id: "sell", target: sel("action-sell_beat"), title: "Sell a beat", body: "Quick cash. Your 🎧 Ear makes beats worth more.", mode: "tap" },
-    { id: "close3", target: sel("sheet-close"), title: "Almost done", body: "Close Yaba Hub.", mode: "tap" },
     { id: "end", target: sel("end-turn"), title: "End the week", body: "When your energy or days run out, end the week. Streams pay, bills go out and Lagos happens.", mode: "tap" },
     { id: "done", title: "You've got it! 👑", body: "That's the loop: yellow board → a place on the map → End week. Finish your first single and get it on the chart. Tap ? at the top any time.", mode: "next" },
   ];
@@ -116,6 +111,18 @@ export default function Tour() {
       t = window.setTimeout(tick, 120);
     };
     tick();
+    return () => clearTimeout(t);
+  }, [cur]);
+
+  // the next step is on the map: close the place you're in for the player (fewer "close this" steps)
+  useEffect(() => {
+    if (!cur?.target || !/place-|end-turn/.test(cur.target)) return;
+    // only the place left open by the previous step (never one the player opens during this step)
+    const left = useGame.getState().place;
+    if (!left) return;
+    const t = setTimeout(() => {
+      if (useGame.getState().place === left) useGame.getState().openPlace(null);
+    }, 900);
     return () => clearTimeout(t);
   }, [cur]);
 

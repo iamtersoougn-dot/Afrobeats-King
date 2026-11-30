@@ -15,7 +15,7 @@ import { crowdLook, makePerson, type Person, type PersonLook } from "./people";
 
 export type Mode = "foot" | "okada" | "car";
 export type ViewPref = "auto" | "first" | "third";
-export type NearKind = "door" | "okada" | "stop" | "snack" | "jobs" | "carlot" | "car" | "busker" | "getoff";
+export type NearKind = "door" | "okada" | "stop" | "snack" | "jobs" | "carlot" | "car" | "busker" | "getoff" | "artist";
 export interface Near {
   kind: NearKind;
   id?: string;
@@ -239,6 +239,9 @@ export class StreetWorld {
   private carForSale: THREE.Group;
   private buskerP: Person;
   private chasers: Person[] = [];
+  /** your signed artists hanging around the neighbourhood, with name tags */
+  private crew: { id: string; name: string; p: Person; tag: THREE.Sprite; home: { x: number; z: number }; x: number; z: number; t: number }[] = [];
+  private showTonight: { name: string; look: PersonLook } | null = null;
   private chaserPos: { x: number; z: number }[] = [];
   private walkers: Walker[] = [];
   private seated: Person[] = [];
@@ -415,6 +418,31 @@ export class StreetWorld {
       this.carMesh.rotation.y = this.carState.h;
     }
     this.carMesh.visible = own && this.mode !== "car";
+  }
+  /** your artists: each hangs around a place (base, studio, bar, hub…) and wanders a little */
+  setArtists(list: { id: string; name: string; look: PersonLook }[]) {
+    const key = list.map((a) => a.id).join(",");
+    if (key === this.crew.map((c) => c.id).join(",")) return;
+    for (const c of this.crew) this.cityGroup.remove(c.p.root, c.tag);
+    const spots: PlaceId[] = ["base", "studio", "bar", "hub", "radio", "mamaput"];
+    this.crew = list.map((a, i) => {
+      const d = this.city.doors.find((x) => x.id === spots[i % spots.length])!;
+      const side = i >= spots.length ? -1 : 1;
+      // a few steps off to the side of the door, never in the doorway
+      const home = { x: d.x + Math.sin(d.out) * 3.5 + Math.cos(d.out) * 3.5 * side, z: d.z + Math.cos(d.out) * 3.5 - Math.sin(d.out) * 3.5 * side };
+      [home.x, home.z] = collide(home.x, home.z, 0.6, this.city.colliders);
+      const p = makePerson({ ...a.look, outfit: "short", head: i % 2 ? "cap" : "none", lite: this.quality === "low" });
+      p.root.position.set(home.x, 0, home.z);
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture([`⭐ ${a.name}`], "#14122a", "#ffd23f", 256, 56), depthTest: false }));
+      tag.scale.set(2.2, 0.48, 1);
+      tag.position.set(home.x, 2.25, home.z);
+      this.cityGroup.add(p.root, tag);
+      return { id: a.id, name: a.name, p, tag, home, x: home.x, z: home.z, t: i * 1.7 };
+    });
+  }
+  /** a show this week at The Sanctuary: your artist on stage when you walk in */
+  setShow(show: { name: string; look: PersonLook } | null) {
+    this.showTonight = show;
   }
   setLevel(level: number) {
     this.o.level = level;
@@ -1093,11 +1121,31 @@ export class StreetWorld {
       npc({ skin: "#6b4430", hue: 20, outfit: "short", prop: "mic" }, 0, -3.7, 0, "talk");
     } else if (id === "bar" || id === "sanctuary") {
       const big = id === "sanctuary";
+      const show = big ? this.showTonight : null;
       add(BOX, "#2a2030", 0, 0.4, -3.2, big ? 8 : 5, 0.8, 2.2);
       add(CYL, "#333", 0, 1.55, -3.4, 0.05, 1.5, 0.05, false);
       for (const x of [-2.5, 0, 2.5]) add(CONE, "#fff", x, H - 0.3, -2.8, 0.3, 0.4, 0.3, false, new THREE.MeshBasicMaterial({ color: ["#ff4fa0", "#4fd1ff", "#ffd23f"][Math.abs(x) % 3 ? 1 : 0] }));
       g.userData.stage = new THREE.Vector3(0, 1.6, -3.3);
-      npc({ skin: "#4a2e1e", hue: 300, outfit: "kaftan", ankara: true, prop: "mic" }, 0, -3.1, 0, "dance");
+      if (show) {
+        // show night: your artist on stage under moving lights, a packed floor and a banner
+        npc({ ...show.look, outfit: "kaftan", ankara: true, prop: "mic" }, 0, -3.1, 0, "dance");
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.66), new THREE.MeshBasicMaterial({ map: textTexture([`🎤 ${show.name} LIVE TONIGHT`], "#2a1e4a", "#ffd23f", 512, 80) }));
+        banner.position.set(0, H - 0.35, -D / 2 + 0.05);
+        g.add(banner);
+        const beams = new THREE.Group();
+        for (let k = 0; k < 4; k++) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 3.2, 12, 1, true), new THREE.MeshBasicMaterial({ color: ["#ff4fa0", "#4fd1ff", "#ffd23f", "#7c5cff"][k], transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+          cone.position.set(-3 + k * 2, H - 1.6, -2.6);
+          beams.add(cone);
+        }
+        g.add(beams);
+        g.userData.beams = beams;
+        let sd = 99;
+        const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+        // a packed floor on both sides, with a clear line from the door to the stage
+        const xs = [-3.6, -2.4, 2.4, 3.6];
+        for (let k = 0; k < 8; k++) npc({ ...crowdLook(rr, k > 3) }, xs[k % 4], -1.6 + Math.floor(k / 4) * 1.5, Math.PI, "dance");
+      } else npc({ skin: "#4a2e1e", hue: 300, outfit: "kaftan", ankara: true, prop: "mic" }, 0, -3.1, 0, "dance");
       const tables: [number, number][] = big
         ? [
             [-3, 0],
@@ -1114,7 +1162,7 @@ export class StreetWorld {
           ];
       let seed = id.length * 13;
       const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-      tables.forEach(([x, z], i) => {
+      if (!show) tables.forEach(([x, z], i) => {
         if (!big) add(CYL, "#6a4a2a", x, 0.5, z, 0.9, 1, 0.9);
         npc({ ...crowdLook(r, i > 2), lite: i > 2 }, x + (big ? 0 : 0.8), z + 0.3, Math.PI, big ? "dance" : "sit");
       });
@@ -1266,7 +1314,11 @@ export class StreetWorld {
     }
 
     if (!this.inside) this.stepCity(dt);
-    else for (const p of this.interiorCrowd) p.update(dt, 0, this.t);
+    else {
+      for (const p of this.interiorCrowd) p.update(dt, 0, this.t);
+      const beams = this.interior?.userData.beams as THREE.Group | undefined;
+      beams?.children.forEach((b, k) => (b.rotation.z = Math.sin(this.t * 1.3 + k) * 0.5));
+    }
 
     this.placeCamera(dt, boxes);
     this.report(dt);
@@ -1404,6 +1456,30 @@ export class StreetWorld {
     }
 
     this.stepChasers(dt);
+    this.stepCrew(dt);
+  }
+
+  private stepCrew(dt: number) {
+    for (const c of this.crew) {
+      c.t += dt;
+      // stroll a few steps around their spot, pause, come back
+      const tx = c.home.x + Math.sin(c.t * 0.35) * 1.4;
+      const tz = c.home.z + Math.cos(c.t * 0.27) * 1.0;
+      const dx = tx - c.x;
+      const dz = tz - c.z;
+      const d = Math.hypot(dx, dz);
+      const near = Math.hypot(this.x - c.x, this.z - c.z);
+      const sp = near < 3 ? 0 : Math.min(1.1, d * 2);
+      if (sp > 0.05) {
+        [c.x, c.z] = collide(c.x + (dx / (d || 1)) * sp * dt, c.z + (dz / (d || 1)) * sp * dt, 0.38, this.city.colliders);
+        c.p.root.rotation.y = Math.atan2(dx, dz);
+      } else if (near < 6) c.p.root.rotation.y = Math.atan2(this.x - c.x, this.z - c.z);
+      c.p.root.position.set(c.x, 0, c.z);
+      c.p.talk(near < 2.6);
+      c.p.update(dt, sp, this.t);
+      c.tag.position.set(c.x, 2.25, c.z);
+      c.tag.visible = near < 22;
+    }
   }
 
   private puff(x: number, z: number, color: string, life: number, rise = false) {
@@ -1515,7 +1591,7 @@ export class StreetWorld {
     };
     for (const d of this.city.doors) {
       const pl = PLACES.find((p) => p.id === d.id)!;
-      consider({ kind: "door", id: d.id, label: pl.minLevel > this.o.level ? `🔒 ${pl.name}` : `Enter ${pl.name}`, x: d.x, z: d.z }, 2.4);
+      consider({ kind: "door", id: d.id, label: pl.minLevel > this.o.level ? `🔒 ${pl.name}` : d.id === "sanctuary" && this.showTonight ? `🎤 ${this.showTonight.name} live: go in` : `Enter ${pl.name}`, x: d.x, z: d.z }, 2.4);
     }
     for (const p of this.city.props) {
       if (p.kind === "okada") consider({ kind: "okada", label: "Ride okada", x: p.x, z: p.z });
@@ -1524,6 +1600,9 @@ export class StreetWorld {
       else if (p.kind === "jobs") consider({ kind: "jobs", label: "Rush jobs", x: p.x, z: p.z }, 3);
       else if (p.kind === "carlot" && !this.ownsCar) consider({ kind: "carlot", label: "Car lot", x: p.x - 2, z: p.z }, 4);
     }
+    // a door you're standing at always wins over someone nearby
+    if (best && (best as Near).kind === "door" && bd < 1.9) return best;
+    for (const c of this.crew) consider({ kind: "artist", id: c.id, label: `Talk to ${c.name}`, x: c.x, z: c.z }, 2.4);
     if (this.buskerSpot !== null && this.buskerP.root.visible) consider({ kind: "busker", label: "Listen to the busker", x: this.buskerP.root.position.x, z: this.buskerP.root.position.z }, 3);
     if (this.ownsCar && this.carState && this.carMesh.visible) consider({ kind: "car", label: "Drive your car", x: this.carState.x, z: this.carState.z }, 3.2);
     return best;

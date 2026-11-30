@@ -79,6 +79,8 @@ export interface Meta {
   autoSmooth: boolean; // Smooth mode switched on by the frame-rate check
   smoothNoticed: boolean; // the "Smooth mode is on" notice was shown
   haptics: boolean; // short vibrations on phones that support them
+  bigText: boolean; // body text 15% larger
+  music: boolean; // the generated afrobeats loop (its own switch, on by default)
   minigames: boolean; // play the short mini-games on music actions and contracts (off = one tap, as before)
   /** Street mode: where you were standing and which view you chose (not game state, just comfort) */
   street?: { x: number; z: number; h: number; view: StreetView; car?: { x: number; z: number; h: number } | null };
@@ -89,7 +91,7 @@ const freshMeta = (): Meta => ({
   installId: "",
   tutorialDone: false,
   smooth: null,
-  sound: false,
+  sound: true, // v0.6.4: on by default for new games (generated on the phone, no data); older saves keep their choice
   livePresence: true,
   camp: null,
   gold: 0,
@@ -121,6 +123,8 @@ const freshMeta = (): Meta => ({
   smoothNoticed: false,
   minigames: true,
   haptics: true,
+  bigText: false,
+  music: true,
 });
 
 interface State {
@@ -191,7 +195,7 @@ interface State {
   equip: (id: string) => void;
   refillEnergy: () => void;
   adReward: () => void;
-  setSetting: (k: "smooth" | "sound" | "livePresence" | "minigames" | "haptics", v: boolean | null) => void;
+  setSetting: (k: "smooth" | "sound" | "livePresence" | "minigames" | "haptics" | "bigText" | "music", v: boolean | null) => void;
   setChill: (v: boolean) => void;
   /** Smooth mode switched itself on (slow phone or low frame rate): turn it on and say so once */
   autoSmooth: (why: "phone" | "fps") => void;

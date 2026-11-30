@@ -11,7 +11,7 @@ import { useGame, type StreetView } from "@/lib/store";
 import { PLACES } from "@/lib/game/data";
 import { currentGoal } from "@/lib/game/goals";
 import { buildCity } from "@/lib/street/city";
-import { STREET, busker, buyCar, buySnack, carLock, courierOffer, finishJob, comeback, jobEnergy, jobReward, jobsLeft, sapaLifeline, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, type Job } from "@/lib/game/street";
+import { STREET, busker, buyCar, buySnack, carLock, courierOffer, finishJob, comeback, jobEnergy, jobReward, jobsLeft, sapaLifeline, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, talkToArtist, type Job } from "@/lib/game/street";
 import { latestRelease } from "@/lib/game/select";
 import { buildChart } from "@/lib/game/music";
 import { GENRES } from "@/lib/game/data";
@@ -118,6 +118,19 @@ export default function StreetMode() {
   useEffect(() => world.current?.setBusker(buskerOut ? buskerOut.spot : null), [buskerOut, loading]);
   useEffect(() => world.current?.setOwnsCar(!!p.car), [p.car, loading]);
   useEffect(() => world.current?.setLevel(p.level), [p.level, loading]);
+  // your artists out on the street, and a show this week at The Sanctuary
+  const crewKey = p.artists.map((a) => a.id + a.name).join("|");
+  useEffect(() => {
+    const pl = useGame.getState().player!;
+    world.current?.setArtists(pl.artists.map((a) => ({ id: a.id, name: a.name, look: { skin: a.look.skin, hue: a.look.hue, hair: a.look.hair } })));
+  }, [crewKey, loading]);
+  const showName = p.shows.find((s) => s.week === p.week)?.artistName ?? null;
+  useEffect(() => {
+    const pl = useGame.getState().player!;
+    const sh = pl.shows.find((s) => s.week === pl.week);
+    const a = sh && pl.artists.find((x) => x.id === sh.artistId);
+    world.current?.setShow(sh ? { name: sh.artistName, look: { skin: a?.look.skin ?? "#5a3a26", hue: a?.look.hue ?? 300, hair: a?.look.hair ?? 0 } } : null);
+  }, [showName, loading]);
   useEffect(() => {
     const w = world.current;
     if (!w) return;
@@ -248,6 +261,9 @@ export default function StreetMode() {
         }
         break;
       }
+      case "artist":
+        if (n.id) streetAct((q) => talkToArtist(q, n.id!));
+        break;
       case "getoff": {
         const parked = w.dismount();
         if (parked) save(parked);

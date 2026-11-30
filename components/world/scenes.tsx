@@ -97,16 +97,37 @@ const ROOMS: Partial<Record<PlaceId, (sky: string) => React.ReactNode>> = {
   ),
   studio: (sky) => (
     <g>
-      {/* vocal booth glass on the right */}
-      <rect x="215" y="30" width="125" height="148" fill="#14203e" stroke="#0b0816" strokeWidth="4" />
-      <rect x="222" y="38" width="111" height="80" fill={P.glass} opacity="0.22" />
-      {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={232 + i * 26} y="128" width="18" height="40" fill="#2b2050" />
+      {/* wood slats on the back wall and a warm lamp glow */}
+      <rect x="0" y="14" width="360" height="164" fill="#2b1f4f" />
+      {Array.from({ length: 18 }, (_, i) => (
+        <rect key={i} x={i * 20} y="14" width="12" height="164" fill="#3a2a5e" opacity="0.55" />
       ))}
-      {neon(278, 26, "ON AIR", "#ff4f9a", 11)}
-      {/* acoustic foam */}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <rect key={i} x={16 + i * 38} y="30" width="30" height="30" fill={i % 2 ? "#3a2b72" : "#2f235f"} />
+      <ellipse cx="110" cy="70" rx="120" ry="70" fill="#ffb347" opacity="0.10" />
+      {neon(110, 34, "SURULERE SOUND", "#ffc93c", 13)}
+      {/* gold record on the wall */}
+      <rect x="20" y="48" width="46" height="46" rx="3" fill="#160f2e" stroke="#ffc93c" strokeWidth="2" />
+      <circle cx="43" cy="71" r="15" fill="#ffc93c" />
+      <circle cx="43" cy="71" r="4" fill="#160f2e" />
+      {/* monitors on stands and the big screen */}
+      <rect x="84" y="56" width="60" height="38" rx="3" fill="#0b0816" stroke="#3a2b72" strokeWidth="2" />
+      <path d="M 90 84 L 100 72 L 110 78 L 122 64 L 138 80" fill="none" stroke="#37d3c4" strokeWidth="2" />
+      <rect x="150" y="70" width="18" height="30" rx="3" fill="#120a26" />
+      <circle cx="159" cy="80" r="4" fill="#2b2050" />
+      <circle cx="159" cy="92" r="6" fill="#0b0816" />
+      {/* the vocal booth: glass, a mic with pop filter, a hanging light */}
+      <rect x="208" y="26" width="140" height="152" fill="#14203e" stroke="#0b0816" strokeWidth="4" />
+      <rect x="215" y="34" width="126" height="92" fill={P.glass} opacity="0.18" />
+      <path d="M 222 40 L 250 40 L 222 70 Z" fill="#fff" opacity="0.08" />
+      <line x1="280" y1="34" x2="280" y2="54" stroke="#0b0816" strokeWidth="2" />
+      <ellipse cx="280" cy="58" rx="10" ry="4" fill="#ffc93c" opacity="0.9" />
+      <ellipse cx="280" cy="90" rx="30" ry="26" fill="#ffc93c" opacity="0.07" />
+      <line x1="280" y1="96" x2="280" y2="178" stroke="#8d86b5" strokeWidth="3" />
+      <rect x="273" y="80" width="14" height="22" rx="7" fill="#2b2b38" />
+      <circle cx="262" cy="90" r="9" fill="none" stroke="#8d86b5" strokeWidth="1.5" />
+      {neon(278, 22, "● REC", "#ff4f9a", 10)}
+      {/* acoustic foam inside the booth */}
+      {[0, 1, 2, 3].map((i) => (
+        <rect key={i} x={222 + i * 30} y="132" width="22" height="34" fill={i % 2 ? "#3a2b72" : "#2f235f"} />
       ))}
       <rect x="0" y="10" width="360" height="4" fill="#0b0816" />
       {sky && null}
@@ -137,14 +158,35 @@ const ROOMS: Partial<Record<PlaceId, (sky: string) => React.ReactNode>> = {
       {sky && null}
     </g>
   ),
-  radio: () => (
+  radio: (sky) => (
     <g>
-      {neon(70, 40, "LAGOON FM", "#37d3c4", 13)}
+      <rect x="0" y="14" width="360" height="164" fill="#1d2a52" />
+      {/* a window over Ikeja: city lights at night */}
+      {windowBox(20, 52, 96, 66, sky)}
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <rect key={i} x={26 + i * 15} y={100 - (i % 3) * 10} width="10" height={18 + (i % 3) * 10} fill="#0e1430" />
+      ))}
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <rect key={i} x={29 + (i % 6) * 15} y={104 - (i % 3) * 8} width="3" height="3" fill="#ffd27a" opacity="0.8" />
+      ))}
+      {neon(68, 40, "LAGOON FM 99.1", "#37d3c4", 12)}
+      {/* ON AIR light box with a soft red glow */}
+      <ellipse cx="285" cy="40" rx="60" ry="22" fill="#ff6b5b" opacity="0.10" />
       <rect x="240" y="26" width="90" height="26" rx="5" fill="#0b0816" />
       {neon(285, 45, "● ON AIR", "#ff6b5b", 12)}
-      {/* wall foam */}
-      {Array.from({ length: 6 }, (_, i) => (
-        <rect key={i} x={20 + i * 52} y="66" width="40" height="40" fill={i % 2 ? "#3a2b72" : "#2f235f"} />
+      {/* wall clock and foam */}
+      <circle cx="180" cy="44" r="16" fill="#f4f1ea" stroke="#0b0816" strokeWidth="3" />
+      <path d="M 180 44 V 33 M 180 44 L 188 48" stroke="#0b0816" strokeWidth="2" />
+      {Array.from({ length: 4 }, (_, i) => (
+        <rect key={i} x={140 + i * 50} y="74" width="40" height="40" fill={i % 2 ? "#2c3d74" : "#26356a"} />
+      ))}
+      {/* the big mic on a boom arm */}
+      <path d="M 300 178 L 300 120 L 262 92" fill="none" stroke="#8d86b5" strokeWidth="4" strokeLinecap="round" />
+      <rect x="248" y="82" width="16" height="26" rx="8" fill="#2b2b38" transform="rotate(-30 256 95)" />
+      {/* record shelf */}
+      <rect x="126" y="124" width="70" height="6" fill="#5c361e" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <rect key={i} x={130 + i * 9} y="104" width="7" height="20" fill={["#ff4f9a", "#ffc93c", "#37d3c4", "#7c5cff"][i % 4]} />
       ))}
     </g>
   ),

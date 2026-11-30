@@ -16,7 +16,7 @@ import { useSmooth } from "@/components/world/useEnv";
 import { Section, Sheet, toneText } from "./ui";
 import AdSheet from "./AdSheet";
 
-export const GAME_VERSION = "0.6.3";
+export const GAME_VERSION = "0.6.4";
 
 export default function Sheets({ which }: { which: Exclude<SheetId, null> }) {
   const close = useGame((s) => s.openSheet);
@@ -220,8 +220,10 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
             Let the game decide for this phone
           </button>
         )}
-        {row("Sound", "Small generated sounds. Off by default to save data and battery.", meta.sound, () => set("sound", !meta.sound))}
+        {row("🔊 Sound", "All sound: taps, coins, wins and the music. Made on your phone, uses no data.", meta.sound, () => set("sound", !meta.sound))}
         {row("Show me to other players", "Your first name, label and look on the live map", meta.livePresence, () => set("livePresence", !meta.livePresence))}
+        {row("🎶 Music", "A quiet afrobeats loop that follows your songs and the hot genre (when Sound is on).", meta.music !== false, () => set("music", meta.music === false))}
+        {row("🔠 Bigger text", "Makes the words 15% larger. Good for small screens and tired eyes.", !!meta.bigText, () => set("bigText", !meta.bigText))}
         {row("📳 Vibration", "A short buzz on taps, mini-games, wins and level-ups (phones that support it).", meta.haptics !== false, () => set("haptics", meta.haptics === false))}
         {row("🎮 Mini-games", "Short skill games when you record, mix, release and sign. Off = one tap, normal result.", meta.minigames, () => set("minigames", !meta.minigames))}
         {p && row("🌿 Chill mode", "No game-over, no late fees, fewer setbacks. Chill labels don't go on the leaderboard.", !!p.chill, () => setChill(!p.chill))}

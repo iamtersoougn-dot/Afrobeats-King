@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
+import { playBeat, setMusicEnabled } from "@/lib/beat";
+import { latestRelease, songInProgress } from "@/lib/game/select";
 import { useGame } from "@/lib/store";
 import { currentGoal, type Goal } from "@/lib/game/goals";
 import { word } from "@/lib/kit/chill";
@@ -46,6 +49,10 @@ export default function Shell() {
   const openSheet = useGame((s) => s.openSheet);
   const openPlace = useGame((s) => s.openPlace);
   const goal = currentGoal(p);
+  const bigText = useGame((s) => !!s.meta.bigText);
+  useEffect(() => {
+    document.documentElement.classList.toggle("big-text", bigText);
+  }, [bigText]);
 
   const go = (g: Goal) => {
     if (g.open === "event") return openSheet("event");
@@ -100,6 +107,7 @@ export default function Shell() {
       {/* remounts each time the tutorial starts, so its step counter starts fresh */}
       {tourOn && <Tour />}
       <LiveBeat />
+      <MusicDirector />
     </div>
   );
 }
@@ -173,4 +181,22 @@ function Toasts() {
       </div>
     </div>
   );
+}
+
+/** Picks the background beat: your song in the studio, the hot genre at the bar and on the street, else your latest single. */
+function MusicDirector() {
+  // the Sound switch silences everything, music included
+  const music = useGame((s) => s.meta.music !== false && !!s.meta.sound);
+  const genre = useGame((s) => {
+    const p = s.player;
+    if (!p) return null;
+    const work = songInProgress(p);
+    if ((s.place === "base" || s.place === "studio") && work) return work.genre;
+    if (s.place === "bar" || s.place === "sanctuary" || s.street) return p.trend.genre;
+    return latestRelease(p)?.genre ?? p.trend.genre;
+  });
+  useEffect(() => setMusicEnabled(music), [music]);
+  useEffect(() => playBeat(genre), [genre]);
+  useEffect(() => () => playBeat(null), []);
+  return null;
 }

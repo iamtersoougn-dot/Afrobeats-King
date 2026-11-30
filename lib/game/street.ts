@@ -227,3 +227,17 @@ export function papEscaped(p: Player): ActionResult {
   p.flags.papWeek = p.week;
   return done("You lost the bloggers. Street smart.", "good", p, { cred: 1 });
 }
+
+// ───────── Your artists on the street (v0.6.4) ─────────
+
+/** Stop for a chat with one of your artists: +5 mood, once per artist per week. */
+export const talkLock = (p: Player, id: string) => (p.flags[`talk:${id}:${p.week}`] ? "You already caught up this week." : !p.artists.some((a) => a.id === id) ? "They're not on your label." : null);
+export function talkToArtist(p: Player, id: string): ActionResult {
+  const why = talkLock(p, id);
+  if (why) return no(why);
+  const a = p.artists.find((x) => x.id === id)!;
+  p.flags[`talk:${id}:${p.week}`] = 1;
+  a.mood = Math.min(100, a.mood + 5);
+  const lines = ["“Boss! I get one new melody for you.”", "“Them dey play our song for the danfo this morning!”", "“Abeg, next video, make we shoot am for Lekki.”", "“I dey feel this street energy today.”"];
+  return done(`${a.name}: ${lines[rng(p.seed, "talk", id, p.week).int(0, lines.length - 1)]}`, "good", p, {});
+}

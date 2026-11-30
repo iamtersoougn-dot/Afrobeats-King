@@ -284,3 +284,25 @@ button {
 .legal table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 0.5rem; display: block; overflow-x: auto; }
 .legal th, .legal td { border-bottom: 1px solid var(--line); padding: 0.45rem 0.4rem; text-align: left; vertical-align: top; }
 .legal th { color: var(--lilac); font-weight: 700; }
+
+/* Bigger text (Settings): body text 15% larger; headings and the map stay as they are */
+html.big-text .text-\[9\.5px\] { font-size: 11px; }
+html.big-text .text-\[10px\] { font-size: 11.5px; }
+html.big-text .text-\[11px\] { font-size: 12.5px; }
+html.big-text .text-\[11\.5px\] { font-size: 13px; }
+html.big-text .text-\[12px\] { font-size: 14px; }
+html.big-text .text-\[12\.5px\] { font-size: 14.5px; }
+html.big-text .text-\[13px\] { font-size: 15px; }
+html.big-text .text-\[13\.5px\] { font-size: 15.5px; }
+html.big-text .text-\[14px\] { font-size: 16px; }
+html.big-text .text-\[14\.5px\] { font-size: 16.5px; }
+html.big-text .text-\[15px\] { font-size: 17px; }
+html.big-text .text-\[15\.5px\] { font-size: 18px; }
+html.big-text .text-\[16px\] { font-size: 18.5px; }
+html.big-text .text-sm { font-size: 16px; }
+html.big-text .text-xs { font-size: 14px; }
+/* the stats bar and the tab bar keep their size so everything still fits on a 360px phone */
+html.big-text header [class*="text-["],
+html.big-text nav [class*="text-["] {
+  font-size: revert-layer;
+}

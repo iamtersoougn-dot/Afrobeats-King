@@ -347,7 +347,59 @@ const fps = (p) => p.evaluate(() => new Promise((res) => { let k = 0; const s = 
   await ctx.close();
 }
 
-// ── 5) slow phone: CPU 4x slower ──
+// ── 5) your artists on the street, and a show night at The Sanctuary ──
+{
+  const pl = JSON.parse(JSON.stringify(S.mid));
+  Object.assign(pl, { pendingEvent: undefined, recap: undefined, level: Math.max(2, pl.level) });
+  const star = pl.artists[0];
+  pl.shows = [{ id: "show-test", artistId: star.id, artistName: star.name, week: pl.week, venue: "sanctuary" }];
+  const { ctx, p } = await open(pl);
+  await p.locator("[data-street-open]").click();
+  await p.waitForFunction(() => !!window.__abkFrame, null, { timeout: 30000 });
+  await p.waitForTimeout(800);
+  const crew = await p.evaluate(() => window.__abkStreet["crew"].map((c) => ({ name: c.name, x: c.x, z: c.z })));
+  log("artists on the street:", crew.map((c) => c.name).join(", "));
+  if (!crew.length) problems.push("no artists on the street");
+  else {
+    await tp(p, crew[0].x + 1.6, crew[0].z, -Math.PI / 2);
+    await p.waitForTimeout(500);
+    log("next to", crew[0].name + ":", await action(p).innerText());
+    await shot(p, "artist-on-the-street");
+    const m0 = (await saved(p)).player.artists[0].mood;
+    await action(p).click();
+    await p.waitForTimeout(400);
+    log("talked: mood", m0, "→", (await saved(p)).player.artists[0].mood);
+  }
+  const C = await city(p);
+  const sanc = C.doors.find((d) => d.id === "sanctuary");
+  await tp(p, sanc.x + Math.sin(sanc.out) * 1.2, sanc.z + Math.cos(sanc.out) * 1.2, sanc.out + Math.PI);
+  await p.waitForTimeout(500);
+  log("at The Sanctuary:", await action(p).innerText());
+  await action(p).click();
+  await p.waitForTimeout(900);
+  await p.locator('[role="dialog"] [data-tour="sheet-close"]').first().click().catch(() => {});
+  await p.waitForTimeout(800);
+  await shot(p, "show-night-sanctuary");
+  log("inside for the show:", (await frame(p)).inside);
+  await ctx.close();
+}
+
+// ── 6) bigger text: every tab still fits a 360px phone ──
+{
+  const pl = JSON.parse(JSON.stringify(S.mid));
+  Object.assign(pl, { pendingEvent: undefined, recap: undefined });
+  const { ctx, p } = await open(pl, { meta: { bigText: true } });
+  for (const t of ["home", "label", "wallet", "phone", "profile"]) {
+    await p.locator(`[data-tour="nav-${t}"]`).click();
+    await p.waitForTimeout(300);
+    await fits(p, `bigger text, ${t} tab`);
+  }
+  await shot(p, "bigger-text-profile");
+  log("bigger text on:", await p.evaluate(() => document.documentElement.classList.contains("big-text")));
+  await ctx.close();
+}
+
+// ── 7) slow phone: CPU 4x slower ──
 {
   const pl = JSON.parse(JSON.stringify(S.mid));
   Object.assign(pl, { pendingEvent: undefined, recap: undefined });
