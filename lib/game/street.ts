@@ -11,7 +11,8 @@
 import { candidatesFor } from "./artists";
 import { PLACES } from "./data";
 import { rng } from "./rng";
-import { latestRelease } from "./select";
+import { latestRelease, songInProgress } from "./select";
+import { weeklyCost } from "./engine";
 import { remember } from "./story";
 import type { ActionResult, PlaceId, Player, Tone } from "./types";
 import { applyDeltas, naira } from "./util";
@@ -28,7 +29,17 @@ export const STREET = {
   courierPay: 6_000,
   courierPayPerLevel: 2_500,
   courierEnergy: 8,
+  jobEnergyFloor: 30, // rush jobs need ⚡ 30+, so they never eat the energy you need for music
   masterPromo: 15,
+  // condition 1: the sapa lifeline (cash below two weeks of living costs)
+  sapaPayBoost: 1.5,
+  sapaExtraJobs: 1,
+  // condition 2: label errands (Studio label and up): one job a week helps your music instead of paying cash
+  errandLevel: 1,
+  errandEnergy: 4,
+  errandQuality: 2,
+  errandPromo: 10,
+  errandLoyalty: 5,
   masterWeeks: 3, // a single released in the last 3 weeks
 };
 
@@ -72,18 +83,47 @@ export function buySnack(p: Player): ActionResult {
 
 // ───────── Side jobs (timed runs) ─────────
 
-export type Job = { kind: "courier" | "master"; to: PlaceId; title: string; songId?: string };
+export type Errand = "stems" | "promo" | "papers";
+export type Job = { kind: "courier" | "master" | "errand"; to: PlaceId; title: string; songId?: string; errand?: Errand; artistId?: string };
 
-/** A courier rush job from the board, or null when you've done this week's three. */
+/** Condition 1: short of money (below two weeks of living costs): jobs pay more and there's one extra. */
+export const sapaLifeline = (p: Player) => p.cash < 2 * weeklyCost(p);
+export const jobsPerWeek = (p: Player) => STREET.courierPerWeek + (sapaLifeline(p) ? STREET.sapaExtraJobs : 0);
+export const jobsLeft = (p: Player) => Math.max(0, jobsPerWeek(p) - used(p, "street:courier"));
+
+/** Condition 2: a label errand that helps your music (Studio label and up, one a week), or null. */
+function errandOffer(p: Player): Job | null {
+  if (p.level < STREET.errandLevel || used(p, "street:errand") >= 1) return null;
+  const cur = songInProgress(p);
+  if (cur) return { kind: "errand", errand: "stems", to: "studio", title: `the stems of "${cur.title}" to a producer`, songId: cur.id };
+  const s = latestRelease(p);
+  if (s?.releaseWeek && p.week - s.releaseWeek <= 4) return { kind: "errand", errand: "promo", to: "radio", title: `promo CDs of "${s.title}"`, songId: s.id };
+  const a = [...p.artists].sort((x, y) => x.loyalty - y.loyalty)[0];
+  if (a) return { kind: "errand", errand: "papers", to: "law", title: `${a.name}'s papers`, artistId: a.id };
+  return null;
+}
+
+/** What a job gives, in words, for the job board. */
+export function jobReward(p: Player, j: Job): string {
+  if (j.kind === "errand") return j.errand === "stems" ? `+${STREET.errandQuality} song quality` : j.errand === "promo" ? "a first-week push" : `+${STREET.errandLoyalty} loyalty`;
+  if (j.kind === "master") return "a first-week push";
+  return `${naira(courierPay(p))}${sapaLifeline(p) ? " (sapa bonus +50%)" : ""}`;
+}
+export const jobEnergy = (j: Job) => (j.kind === "errand" ? STREET.errandEnergy : j.kind === "master" ? 5 : STREET.courierEnergy);
+
+/** The next job on the board: a label errand first (if there is one this week), else a courier run. Null when the week's jobs are done. */
 export function courierOffer(p: Player): Job | null {
-  if (used(p, "street:courier") >= STREET.courierPerWeek || p.energy < STREET.courierEnergy) return null;
+  if (jobsLeft(p) <= 0) return null;
+  const e = errandOffer(p);
+  if (p.energy < STREET.jobEnergyFloor) return null;
+  if (e) return e;
   const r = rng(p.seed, "courier", p.week, used(p, "street:courier"));
   const open = PLACES.filter((x) => x.minLevel <= p.level && x.id !== "base");
   const to = r.pick(open).id;
   return { kind: "courier", to, title: r.pick(["a hard drive of stems", "a signed contract", "a box of merch", "a beat CD for a client", "a camera lens"]) };
 }
 
-export const courierPay = (p: Player) => STREET.courierPay + STREET.courierPayPerLevel * p.level;
+export const courierPay = (p: Player) => Math.round(((STREET.courierPay + STREET.courierPayPerLevel * p.level) * (sapaLifeline(p) ? STREET.sapaPayBoost : 1)) / 100) * 100;
 
 /** Rush the master of a fresh single to Lagoon FM for a first-week push (once per song). */
 export function masterOffer(p: Player): Job | null {
@@ -93,11 +133,31 @@ export function masterOffer(p: Player): Job | null {
 }
 
 export function finishJob(p: Player, job: Job, onTime: boolean): ActionResult {
+  if (job.kind === "errand") {
+    if (jobsLeft(p) <= 0 || used(p, "street:errand") >= 1) return no("No more errands this week.");
+    bump(p, "street:courier");
+    bump(p, "street:errand");
+    if (!onTime) return done("Too late. The moment passed.", "bad", p, { energy: -STREET.errandEnergy });
+    if (job.errand === "stems") {
+      const s = p.songs.find((x) => x.id === job.songId && x.stage !== "released");
+      if (s) s.quality = Math.min(100, s.quality + STREET.errandQuality);
+      return done(`The producer added his touch to "${s?.title ?? "the song"}".`, "good", p, { energy: -STREET.errandEnergy, ear: 1 });
+    }
+    if (job.errand === "promo") {
+      const s = p.songs.find((x) => x.id === job.songId);
+      if (s) s.promo = Math.min(200, s.promo + STREET.errandPromo);
+      return done(`Lagoon FM's DJs have "${s?.title ?? "your song"}" in their hands.`, "good", p, { energy: -STREET.errandEnergy, hype: 1 });
+    }
+    const a = p.artists.find((x) => x.id === job.artistId);
+    if (a) a.loyalty = Math.min(100, a.loyalty + STREET.errandLoyalty);
+    return done(`${a?.name ?? "Your artist"}'s papers are sorted. They noticed you did it yourself.`, "good", p, { energy: -STREET.errandEnergy });
+  }
   if (job.kind === "courier") {
-    if (used(p, "street:courier") >= STREET.courierPerWeek) return no("No more jobs this week.");
+    if (jobsLeft(p) <= 0) return no("No more jobs this week.");
+    const pay = courierPay(p); // decided before the job counts, so the sapa bonus is what the board showed
     bump(p, "street:courier");
     if (!onTime) return done("Too late. The client found another rider.", "bad", p, { energy: -STREET.courierEnergy });
-    return done(`Delivered ${job.title} on time.`, "good", p, { cash: courierPay(p), energy: -STREET.courierEnergy, cred: 1 });
+    return done(`Delivered ${job.title} on time.`, "good", p, { cash: pay, energy: -STREET.courierEnergy, cred: 1 });
   }
   const s = p.songs.find((x) => x.id === job.songId);
   if (!s || p.flags[`master:${s.id}`]) return no("That song has had its push.");

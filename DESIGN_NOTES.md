@@ -4,7 +4,7 @@
 > **Update it at the end of every session:** add new decisions and refresh "Current status" and "What's next".
 > Built on the "Naija life-sim kit" from Campus to Camp (`iamtersoougn-dot/campus-to-camp`) and Japa Journey (`iamtersoougn-dot/japa-journey`). Those repos are the reference for **systems and code patterns only**, never for names, places, art or story.
 
-Last updated: 2026-11-30 · Version: **v0.6.0** (Street mode: GTA-style 3D streets)
+Last updated: 2026-11-30 · Version: **v0.6.1** (Street mode: GTA-style 3D streets; side jobs with conditions)
 Repo: `iamtersoougn-dot/Afrobeats-King` (main) · Hosting: Vercel free plan for testing (owner decides when to move to a paid/commercial host)
 
 ---
@@ -128,7 +128,9 @@ A **🚶 Street** button on Home (hidden in the tutorial and on phones without 3
 - **Doors**: walk to any place's door and tap Enter: a first-person room for that place (studio with desk, screens and glass booth; bar and Sanctuary with stage, lights and crowd; Lagoon FM with ON AIR; Mama Put with pots and benches; Yaba Hub laptops; law and bank counters; Creator house ring light and dancers) and that place's normal menu opens. 📋 reopens the menu, 🚪 Leave goes back out. Locked places show 🔒.
 - **Finding your way**: a yellow light beam on the target door, an arrow with name and distance at the top, a minimap (roads, places, you, target, bloggers, the busker). Target = your rush job, else the yellow board's place.
 - **Getting around** (`lib/game/street.ts`): okada ₦500 a ride (×2.4 walking speed, chase cam, Get off anywhere), danfo ₦200 quick travel between 5 stops (Ojuelegba, Yaba, Surulere, Ikeja Along, VI), your own car from the Tokunbo lot (₦1.5m in-game naira, Studio label and up, **never gold**; ×3.2 speed; stays parked where you leave it). Danfos drive loops; one that reaches you honks and pushes you aside.
-- **Side jobs**: rush-jobs board in the plaza. Courier runs (deliver to a place before the clock runs out: distance ÷ 5 m/s + 14 s; pays ₦6,000 + ₦2,500 × label level on time, ⚡ −8; 3 a week). "Rush the master to Lagoon FM" once per fresh single (released in the last 3 weeks): +15 first-week push on time.
+- **Side jobs**: rush-jobs board in the plaza. Courier runs (deliver to a place before the clock runs out: distance ÷ 5 m/s + 14 s; pays ₦6,000 + ₦2,500 × label level on time, ⚡ −8; 3 a week). "Rush the master to Lagoon FM" once per fresh single (released in the last 3 weeks): +15 first-week push on time. Jobs need ⚡ 30+, so they only use energy left over after music. Two conditions (v0.6.1):
+  - **Sapa lifeline**: when cash is below two weeks of living costs, courier runs pay +50% and there's one extra job that week (the board shows "🫙 Sapa bonus").
+  - **Label errands** (Studio label and up): one of the week's jobs is an errand that helps your music instead of paying cash, at ⚡ −4: stems to a producer (+2 quality on the song you're recording), promo CDs to Lagoon FM (+10 push on a single from the last 4 weeks), or your least loyal artist's papers to the law office (+5 loyalty). Shown as "🎵 Label errand".
 - **Busker**: most weeks (70%) someone sings on one of four corners. Listen: they join your Open-mic list with +8 loyalty (you found them first), and you can sign them on the spot (contract mini-game).
 - **Roadside snacks**: puff-puff & zobo ₦800, ⚡ +10, 3 a week. **Radio kiosk**: stand near it for a news ticker (No. 1 song, the hot genre, your song's place).
 - **Paparazzi stars** (instead of police stars): 1 per 12 hype above 45 plus 1 per 25 payola heat, up to 5. Bloggers with cameras follow you. If they reach you: give a quick interview (+hype, but with heat 40+ there's a 50% chance they ask about payola: −4 rep) or "No comment" (−1 rep). Lose them (all 38 m away for 5 s) or duck into a building: +1 cred. Either way they're gone for the week.
@@ -204,6 +206,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 | Street mode: beam, arrow, minimap | ✅ v0.6 | `StreetMode.tsx` | street test |
 | Street mode: okada, danfo, own car | ✅ v0.6 | `street.ts`, `world.ts` | street test; life sim |
 | Street mode: rush jobs, master run, busker, snacks, radio kiosk | ✅ v0.6 | `street.ts` | street test; life sim `STREET=1` |
+| Street jobs with conditions: sapa lifeline, label errands, ⚡ 30 floor | ✅ v0.6.1 | `street.ts`, `StreetMode.tsx` | life sim `STREET=1` (all 5 styles × 3 starts); street test (errand) |
 | Street mode: paparazzi stars | ✅ v0.6 | `street.ts`, `world.ts` | street test (night) |
 | Street mode: day/night, crowds, traffic, chickens, football, smoke, flag | ✅ v0.6 | `world.ts`, `people.ts` | screenshots |
 | Street mode speed on real phones | 🟡 | `world.ts` | only measured in a software-3D test browser; needs a real cheap Android |
@@ -217,6 +220,8 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-30 | v0.6.1: street jobs pay out under two conditions (owner: "Can the two options be implemented with certain conditions" → yes): sapa lifeline (+50% pay, 1 extra job when cash < 2 weeks of costs) and label errands (Studio+, one a week, music reward instead of cash, ⚡ −4) | v0.6 street jobs rescued casual players but cost careful players ₦7m by week 104 |
+| 2026-11-30 | Rush jobs need ⚡ 30+ | The life sim found jobs done before music drained the energy for music and pushed bursty players into debt (97% broke) |
 | 2026-11-30 | v0.6.0: Street mode, GTA-style 3D streets next to the map (owner: "add GTA style mechanics… first and second person view… buttons for movement and view"; then "Finish all steps starting with 1"). "Second person" read as third person (camera behind you); first person indoors | Owner request; keeps the map and every rule, adds a way to play |
 | 2026-11-30 | three.js 0.180 from npm, loaded only when Street mode opens | Free (MIT); the map stays as light as before |
 | 2026-11-30 | Paparazzi stars instead of police stars; no crime mechanics | Keeps the game about music, not crime |
@@ -252,6 +257,19 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 ## 18. Current status
 
+- **v0.6.1 street jobs with conditions** (life sim, 100 runs per row, median; `STREET=1` now does the street after the week's music):
+
+| Start · style | wk 104 cash: no street → v0.6 street → v0.6.1 street | Major by wk (no street → v0.6.1) | Ever broke (no street → v0.6.1) |
+| --- | --- | --- | --- |
+| producer careful | ₦52.6m → ₦45.5m → **₦59.9m** | 96 → 89 | 0% → 0% |
+| producer grinder | ₦78.3m → — → **₦89.2m** | 80 → 76 | 1% → 1% |
+| producer slacker | ₦6.0m → ₦12.1m → **₦12.1m** | — | 36% → **2%** |
+| producer crammer | ₦6.5m → — → ₦7.6m | — | 28% → 27% (1 fold in 100) |
+| producer hustler only | ₦14.9m → ₦13.1m → ₦14.8m | never | 0% |
+| dj careful | ₦53.1m → ₦45.6m → **₦62.2m** | 95 → 88 | 0% |
+| richkid careful | ₦78.8m → ₦65.8m → **₦91.5m** | 77 → 71 | 0% |
+
+  All three targets met: careful players who use the street now come out ahead, casual players keep the lifeline, side jobs alone still never beat making music. 0 stuck games. Balance bot: no stuck runs, no missing events. Street test and 360px playtest pass.
 - **v0.6.0 Street mode** (life sim, 100 runs per row, median; `STREET=1` does the master run, 3 rush jobs (1 in 5 late), snacks, the busker and paparazzi interviews every week):
 
 | Start · style | wk 104 cash without → with street | Major by wk | Ever broke |

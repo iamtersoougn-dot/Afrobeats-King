@@ -12,6 +12,7 @@ const RUNS = Number(process.env.RUNS ?? 150);
 const SKILL = Number(process.env.SKILL ?? 0.5);
 // Street mode: STREET=1 plays the street every week (rush jobs, the master run, snacks, the busker, paparazzi)
 const STREET_ON = process.env.STREET === "1";
+const PARTS = (process.env.STREET_PARTS ?? "pap,busker,snack,master,jobs").split(",");
 const streetEarn: number[] = [];
 let streetNow = 0;
 const DEAL = process.env.SKILL || process.env.HARSH ? { skill: SKILL, harsh: process.env.HARSH === "1" } : undefined;
@@ -23,20 +24,6 @@ const act = (p: Player, id: string) => { const a = ACTIONS.find((x) => x.id === 
 function week(p: Player, s: Style, w: number, earn: { music: number; hustle: number }) {
   const play = s === "slacker" ? 2 : s === "crammer" ? (w % 4 === 3 ? 40 : 0) : 40;
   let n = 0;
-  if (play && STREET_ON) {
-    if (papStars(p) > 0) papCaught(p, true);
-    if (busker(p)) scoutBusker(p);
-    if (!snackLock(p) && p.energy < 70) buySnack(p);
-    const m = masterOffer(p);
-    if (m) finishJob(p, m, true);
-    for (let k = 0; k < 3; k++) {
-      const j = courierOffer(p);
-      if (!j) break;
-      const c0 = p.cash;
-      finishJob(p, j, (w * 7 + k) % 5 !== 0); // late about 1 in 5
-      streetNow += p.cash - c0;
-    }
-  }
   // pay what's due, sign if room (all styles that act)
   if (play) {
     for (const o of [...p.obligations].sort((a, b) => a.dueWeek - b.dueWeek)) if (o.amount > 0 && o.dueWeek <= p.week + 1) payObligation(p, o.id);
@@ -65,6 +52,21 @@ function week(p: Player, s: Style, w: number, earn: { music: number; hustle: num
     if (!act(p, id)) break;
     n++;
     if (HUSTLE.includes(id) && p.cash > c0) earn.hustle += p.cash - c0;
+  }
+  // street jobs with the energy left after the week's music
+  if (play && STREET_ON) {
+    if (PARTS.includes("pap") && papStars(p) > 0) papCaught(p, true);
+    if (PARTS.includes("busker") && busker(p)) scoutBusker(p);
+    if (PARTS.includes("snack") && !snackLock(p) && p.energy < 70) buySnack(p);
+    const m = PARTS.includes("master") ? masterOffer(p) : null;
+    if (m) finishJob(p, m, true);
+    for (let k = 0; k < (PARTS.includes("jobs") ? 4 : 0); k++) {
+      const j = courierOffer(p);
+      if (!j) break;
+      const c0 = p.cash;
+      finishJob(p, j, (w * 7 + k) % 5 !== 0); // late about 1 in 5
+      streetNow += p.cash - c0;
+    }
   }
   if (p.pendingEvent) { const ev = pickEvent(p.pendingEvent)!; resolveEvent(p, Math.max(0, ev.choices.findIndex((c) => !c.can || c.can(p)))); }
   const r = endWeek(p, { events: true });

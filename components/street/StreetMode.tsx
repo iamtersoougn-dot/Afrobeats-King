@@ -11,7 +11,7 @@ import { useGame, type StreetView } from "@/lib/store";
 import { PLACES } from "@/lib/game/data";
 import { currentGoal } from "@/lib/game/goals";
 import { buildCity } from "@/lib/street/city";
-import { STREET, busker, buyCar, buySnack, carLock, courierOffer, courierPay, finishJob, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, type Job } from "@/lib/game/street";
+import { STREET, busker, buyCar, buySnack, carLock, courierOffer, finishJob, jobEnergy, jobReward, jobsLeft, sapaLifeline, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, type Job } from "@/lib/game/street";
 import { latestRelease } from "@/lib/game/select";
 import { buildChart } from "@/lib/game/music";
 import { GENRES } from "@/lib/game/data";
@@ -473,16 +473,19 @@ export default function StreetMode() {
           )}
           {courier ? (
             <div className="rounded-xl bg-night-3 p-3">
-              <div className="text-[14px] font-bold">Deliver {courier.title}</div>
-              <div className="text-[12.5px] text-lilac">
-                To {PLACES.find((x) => x.id === courier.to)!.name}. Pays {naira(courierPay(p))} if you beat the clock. ⚡ −{STREET.courierEnergy}. {STREET.courierPerWeek - (p.used["street:courier"] ?? 0)} left this week.
+              {courier.kind === "errand" ? <div className="mb-1 inline-block rounded-full bg-lagoon/20 px-2 py-0.5 text-[11.5px] font-bold text-lagoon">🎵 Label errand: helps your music</div> : sapaLifeline(p) ? <div className="mb-1 inline-block rounded-full bg-danfo/20 px-2 py-0.5 text-[11.5px] font-bold text-danfo">🫙 Sapa bonus: +50% pay, 1 extra job</div> : null}
+              <div className="text-[14px] font-bold">
+                {courier.kind === "errand" ? "Take" : "Deliver"} {courier.title}
               </div>
-              <button className="btn btn-danfo mt-2 w-full" disabled={!!job} onClick={() => startJob(courier)} data-job="courier">
+              <div className="text-[12.5px] text-lilac">
+                To {PLACES.find((x) => x.id === courier.to)!.name}. {courier.kind === "errand" ? "Gives" : "Pays"} {jobReward(p, courier)} if you beat the clock. ⚡ −{jobEnergy(courier)}. {jobsLeft(p)} left this week.
+              </div>
+              <button className="btn btn-danfo mt-2 w-full" disabled={!!job} onClick={() => startJob(courier)} data-job={courier.kind}>
                 Take it
               </button>
             </div>
           ) : (
-            <p className="text-[13px] text-lilac">No more rush jobs this week{p.energy < STREET.courierEnergy ? " (you're too tired)" : ""}. Come back next week.</p>
+            <p className="text-[13px] text-lilac">{jobsLeft(p) > 0 && p.energy < STREET.jobEnergyFloor ? `You're too tired for rush jobs (they need ⚡ ${STREET.jobEnergyFloor}). Rest or end the week.` : "No more rush jobs this week. Come back next week."}</p>
           )}
         </Pop>
       )}

@@ -181,7 +181,9 @@ const fps = (p) => p.evaluate(() => new Promise((res) => { let k = 0; const s = 
   await p.waitForTimeout(300);
   await shot(p, "rush-jobs");
   const c1 = (await saved(p)).player.cash;
-  await p.locator('[data-job="courier"]').click();
+  const jobKind = await p.locator('[data-job="courier"], [data-job="errand"]').first().getAttribute("data-job");
+  const songsBefore = JSON.stringify((await saved(p)).player.songs.map((x) => [x.quality, x.promo]));
+  await p.locator('[data-job="courier"], [data-job="errand"]').first().click();
   await p.waitForTimeout(500);
   const label = await p.locator("[data-street-arrow]").innerText();
   log("job arrow:", label.replace(/\n/g, " "));
@@ -194,7 +196,8 @@ const fps = (p) => p.evaluate(() => new Promise((res) => { let k = 0; const s = 
   if (door) {
     await tp(p, door.x + Math.sin(door.out) * 1.5, door.z + Math.cos(door.out) * 1.5, 0);
     await p.waitForTimeout(1200);
-    log("courier delivered: cash +", (await saved(p)).player.cash - c1);
+    const after = (await saved(p)).player;
+    log(`${jobKind} delivered on time: cash +${after.cash - c1}`, jobKind === "errand" ? `| songs changed: ${JSON.stringify(after.songs.map((x) => [x.quality, x.promo])) !== songsBefore}` : "");
   } else problems.push("could not read the job destination");
 
   // car lot: buy a car and drive it
