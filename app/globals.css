@@ -76,6 +76,25 @@ button {
 .btn:disabled {
   opacity: 0.45;
 }
+/* a locked action reads as a note ("why not yet"), not as a dim yellow button you keep tapping */
+.btn-danfo:disabled,
+.btn-stage:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--lilac);
+  box-shadow: none;
+  border: 1px dashed var(--line);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  padding: 6px 12px;
+}
+.btn-danfo:disabled::before,
+.btn-stage:disabled::before {
+  content: "🔒";
+  font-size: 12px;
+  flex-shrink: 0;
+}
 .btn-danfo {
   background: var(--danfo);
   color: var(--danfo-ink);

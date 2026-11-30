@@ -16,7 +16,7 @@ import { useSmooth } from "@/components/world/useEnv";
 import { Section, Sheet, toneText } from "./ui";
 import AdSheet from "./AdSheet";
 
-export const GAME_VERSION = "0.6.2";
+export const GAME_VERSION = "0.6.3";
 
 export default function Sheets({ which }: { which: Exclude<SheetId, null> }) {
   const close = useGame((s) => s.openSheet);
@@ -222,6 +222,7 @@ function SettingsSheet({ onClose }: { onClose: () => void }) {
         )}
         {row("Sound", "Small generated sounds. Off by default to save data and battery.", meta.sound, () => set("sound", !meta.sound))}
         {row("Show me to other players", "Your first name, label and look on the live map", meta.livePresence, () => set("livePresence", !meta.livePresence))}
+        {row("📳 Vibration", "A short buzz on taps, mini-games, wins and level-ups (phones that support it).", meta.haptics !== false, () => set("haptics", meta.haptics === false))}
         {row("🎮 Mini-games", "Short skill games when you record, mix, release and sign. Off = one tap, normal result.", meta.minigames, () => set("minigames", !meta.minigames))}
         {p && row("🌿 Chill mode", "No game-over, no late fees, fewer setbacks. Chill labels don't go on the leaderboard.", !!p.chill, () => setChill(!p.chill))}
         <div className="mt-2 grid grid-cols-2 gap-2">

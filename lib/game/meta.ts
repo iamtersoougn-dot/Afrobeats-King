@@ -66,7 +66,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: "a_sellout", icon: "🏟️", name: "Sold out", text: "Sell out The Sanctuary", gold: 50, done: (p) => p.stats.sellouts >= 1 },
   { id: "a_video", icon: "🎬", name: "Lights, camera", text: "Shoot a music video", gold: 15, done: (p) => p.stats.videos >= 1 },
   { id: "a_roster", icon: "👥", name: "Full house", text: "Have 4 artists signed at once", gold: 30, done: (p) => p.artists.length >= 4 },
-  { id: "a_million", icon: "💰", name: "First million", text: "Hold ₦1,000,000 cash", gold: 20, done: (p) => p.cash >= 1_000_000 },
+  { id: "a_million", icon: "💰", name: "First million", text: "Earn ₦1,000,000 in total (starting money doesn't count)", gold: 20, done: (p) => p.stats.earnedTotal >= 1_000_000 },
   { id: "a_releases10", icon: "🎶", name: "Hit factory", text: "Release 10 singles", gold: 30, done: (p) => p.stats.released >= 10 },
   { id: "a_viral", icon: "🌋", name: "Gone viral", text: "Have a song go viral on ClipTok", gold: 30, done: (p) => p.songs.some((s) => s.viral) },
 ];

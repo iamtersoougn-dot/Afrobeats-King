@@ -54,6 +54,8 @@ export default function Tour() {
   const finish = useGame((s) => s.finishTour);
   const list = useMemo(() => (p ? steps(p) : []), [p?.name, p?.label]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rect, setRect] = useState<DOMRect | null>(null);
+  // the action card around a highlighted button: the tutorial card must not cover its title
+  const [ctxTop, setCtxTop] = useState<number | null>(null);
   // steps jumped over because they weren't needed (e.g. you'd already signed someone); counted out of "Step x of y"
   const [skipped, setSkipped] = useState<string[]>([]);
   const [vh, setVh] = useState(800);
@@ -95,6 +97,19 @@ export default function Tour() {
             el.scrollIntoView({ block: "center", behavior: "smooth" });
             scrolled.current = { id: cur.id, at: now, n: st.id === cur.id ? st.n + 1 : 1 };
           }
+          const ctx = el.closest("[data-action-card]");
+          if (ctx) {
+            const c = ctx.getBoundingClientRect();
+            // a low card: lift it to the middle so the tutorial text fits above it without covering it
+            if (c.top > window.innerHeight * 0.55 && st.n < 5) {
+              const sc = ctx.closest(".overflow-y-auto, .scroll-y, [data-scroll]") as HTMLElement | null;
+              if (sc) {
+                sc.scrollBy({ top: c.top - window.innerHeight * 0.45, behavior: "smooth" });
+                scrolled.current = { id: cur.id, at: now, n: st.n + 1 };
+              }
+            }
+            setCtxTop(c.top);
+          } else setCtxTop(null);
           setRect(el.getBoundingClientRect());
         } else setRect(null);
       } else setRect(null);
@@ -147,7 +162,7 @@ export default function Tour() {
       )}
       <div
         className="sheet-in pointer-events-auto absolute w-[min(360px,calc(100vw-24px))] rounded-2xl border border-danfo/50 bg-night-2 p-4 shadow-2xl"
-        style={{ left: "50%", translate: hole ? "-50% 0" : "-50% -50%", ...(hole ? (below ? { top: Math.min(hole.y + hole.h + 14, vh - 230) } : { bottom: Math.min(vh - hole.y + 14, vh - 200) }) : { top: "50%" }) }}
+        style={{ left: "50%", translate: hole ? "-50% 0" : "-50% -50%", ...(hole ? (below ? { top: Math.min(hole.y + hole.h + 14, vh - 230) } : { bottom: Math.min(vh - Math.min(hole.y, ctxTop ?? hole.y) + 10, vh - 200) }) : { top: "50%" }) }}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-extrabold text-danfo">

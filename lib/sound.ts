@@ -48,3 +48,21 @@ export const sfx = {
   /** a two-bar log-drum riff for releases and level-ups */
   drop: () => [110, 110, 147, 110, 165, 147].forEach((f, i) => tone(f, 0.18, "sine", 0.09, i * 0.13, f * 0.7)),
 };
+
+/** Short vibrations on phones that support them (most Android phones; iPhones ignore it). On by default, switch in Settings. */
+let buzzOn = true;
+export function setHapticsEnabled(v: boolean) {
+  buzzOn = v;
+}
+function buzz(p: number | number[]) {
+  if (!buzzOn || typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+  try {
+    navigator.vibrate(p);
+  } catch {}
+}
+export const haptic = {
+  tap: () => buzz(8),
+  good: () => buzz([14, 40, 14]),
+  bad: () => buzz(60),
+  big: () => buzz([20, 50, 20, 50, 40]),
+};

@@ -19,7 +19,7 @@ import { SEASON_TIERS, XP, XP_PER_TIER, currentSeason, freeReward, premiumReward
 import { AD_GOLD, DAILY_REWARDS, MAX_ADS_PER_DAY, OFFERS, PRODUCTS, REFILL, itemById, productById } from "./products";
 import { DEMO_PURCHASES, PAY_PROVIDER, payWithPaystack, startFlutterwave, verifyFlutterwave, verifyPurchase } from "./pay";
 import { analytics } from "./analytics";
-import { setSoundEnabled, sfx } from "./sound";
+import { haptic, setHapticsEnabled, setSoundEnabled, sfx } from "./sound";
 
 export interface Toast {
   id: number;
@@ -78,6 +78,7 @@ export interface Meta {
   askedWeek: number; // week we last asked "end an empty week?"
   autoSmooth: boolean; // Smooth mode switched on by the frame-rate check
   smoothNoticed: boolean; // the "Smooth mode is on" notice was shown
+  haptics: boolean; // short vibrations on phones that support them
   minigames: boolean; // play the short mini-games on music actions and contracts (off = one tap, as before)
   /** Street mode: where you were standing and which view you chose (not game state, just comfort) */
   street?: { x: number; z: number; h: number; view: StreetView; car?: { x: number; z: number; h: number } | null };
@@ -119,6 +120,7 @@ const freshMeta = (): Meta => ({
   autoSmooth: false,
   smoothNoticed: false,
   minigames: true,
+  haptics: true,
 });
 
 interface State {
@@ -189,7 +191,7 @@ interface State {
   equip: (id: string) => void;
   refillEnergy: () => void;
   adReward: () => void;
-  setSetting: (k: "smooth" | "sound" | "livePresence" | "minigames", v: boolean | null) => void;
+  setSetting: (k: "smooth" | "sound" | "livePresence" | "minigames" | "haptics", v: boolean | null) => void;
   setChill: (v: boolean) => void;
   /** Smooth mode switched itself on (slow phone or low frame rate): turn it on and say so once */
   autoSmooth: (why: "phone" | "fps") => void;
@@ -215,6 +217,7 @@ export interface Mini {
 export const MINI_FOR: Record<string, MiniKind> = { record: "take", pro_session: "take", mix: "fader", pro_mix: "fader", release: "release" };
 
 let uid = 1;
+const toastQueue: Omit<Toast, "id">[] = [];
 const now = () => Date.now();
 const isVip = (m: Meta) => m.vipUntil > now();
 export const vipOn = (m: Meta) => isVip(m);
@@ -325,16 +328,34 @@ export const useGame = create<State>()(
         openSheet: (s) => set({ sheet: s }),
         closeVignette: () => set({ vignette: null }),
         toast: (t) => {
+          // one message at a time so the screen underneath stays readable; the rest wait their turn (max 3 waiting).
+          // During the tutorial only warnings show; the rest wait until it ends.
+          if (get().tour !== null && t.tone !== "bad") {
+            toastQueue.push(t);
+            toastQueue.splice(0, Math.max(0, toastQueue.length - 3));
+            return;
+          }
+          if (get().toasts.length) {
+            toastQueue.push(t);
+            toastQueue.splice(0, Math.max(0, toastQueue.length - 3));
+            return;
+          }
           const id = uid++;
-          // at most two at once, newest wins
-          set((s) => ({ toasts: [...s.toasts, { ...t, id }].slice(-2) }));
-          setTimeout(() => get().dismissToast(id), 3800);
+          set({ toasts: [{ ...t, id }] });
+          setTimeout(() => get().dismissToast(id), t.text ? 3400 : 2600);
         },
-        dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+        dismissToast: (id) => {
+          set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+          // next one in line, after a short breath
+          if (!get().toasts.length && toastQueue.length && get().tour === null) setTimeout(() => !get().toasts.length && toastQueue.length && get().toast(toastQueue.shift()!), 250);
+        },
 
         setTour: (n) => set({ tour: n }),
         finishTour: (skipped) => {
           set((s) => ({ tour: null, meta: { ...s.meta, tutorialDone: true } }));
+          // messages held back during the tutorial: show the most recent one only
+          const held = toastQueue.splice(0).pop();
+          if (held) setTimeout(() => get().toast(held), 600);
           analytics("tutorial_done", { skipped });
         },
         replayTour: () => {
@@ -442,8 +463,12 @@ export const useGame = create<State>()(
           if (res.toast) get().toast(res.toast);
           if (id === "release") {
             sfx.drop();
+            haptic.big();
             analytics("release", { week: get().player?.week });
-          } else sfx.tap();
+          } else {
+            sfx.tap();
+            haptic.tap();
+          }
           const p = get().player!;
           const skip = quick && canQuick({ uses: p.uses ?? {}, routines: p.routines ?? [] }, id, ROUTINES);
           // the result shows inside the action's card in the place sheet; Quick do skips the scene and just toasts
@@ -527,6 +552,7 @@ export const useGame = create<State>()(
           set({ place: null, vignette: null });
           if (lvlUp) {
             sfx.drop();
+            haptic.big();
             offer("level");
             analytics("level", { level: p.level });
           }
@@ -650,6 +676,7 @@ export const useGame = create<State>()(
         setSetting: (k, v) => {
           set((s) => ({ meta: { ...s.meta, [k]: v } }));
           if (k === "sound") setSoundEnabled(!!v);
+          if (k === "haptics") setHapticsEnabled(!!v);
         },
         setChill: (v) =>
           mutate((p) => {
@@ -749,6 +776,7 @@ export const useGame = create<State>()(
           m.lastSeen = now();
           set({ meta: m });
           setSoundEnabled(m.sound);
+          setHapticsEnabled(m.haptics !== false);
           if (away) offer("comeback");
           analytics("session_start", { tutorial: m.tutorialDone, week: get().player?.week ?? 0 });
           get().retryPending();

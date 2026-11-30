@@ -4,7 +4,7 @@
 > **Update it at the end of every session:** add new decisions and refresh "Current status" and "What's next".
 > Built on the "Naija life-sim kit" from Campus to Camp (`iamtersoougn-dot/campus-to-camp`) and Japa Journey (`iamtersoougn-dot/japa-journey`). Those repos are the reference for **systems and code patterns only**, never for names, places, art or story.
 
-Last updated: 2026-11-30 · Version: **v0.6.2** (Street mode; side jobs with conditions; welcome back and the last-chance gig)
+Last updated: 2026-11-30 · Version: **v0.6.3** (UX audit: messages, tutorial placement, locked actions, vibration)
 Repo: `iamtersoougn-dot/Afrobeats-King` (main) · Hosting: Vercel free plan for testing (owner decides when to move to a paid/commercial host)
 
 ---
@@ -110,6 +110,10 @@ Priority: pending event → overdue bill → bill due this week → out of energ
 - **Map speed**: the city is drawn once (`City` is memoized) and only redraws when what it shows changes; panning moves the camera only. All map animation pauses while a pop-up covers it.
 - **Mini-games (v0.5, `components/game/MiniGame.tsx`)** in front of music actions and signings: *Nail the take* (record, pro session: tap in the green zone, 3 takes), *Ride the faders* (mix, pro mix: hold until the ring is in the green band; vocals, drums), *Release checklist* (release: sort 6 cards onto "Do it" or "Skip it"; 2 are traps), *Write the contract* (signing: tick at least 3 of 6 clauses; 2 are one-sided traps and 1 is bad for the label). Each gives a skill score 0–1; 0.5 is exactly the old one-tap result. Effects are small: record ±1 quality per session, mix ±2 quality, release ±6 first-week push, contract ±10 loyalty. A one-sided clause gives the label 5% more royalty but −10 loyalty, and schedules the lawyer follow-up. Every game has **Skip (normal result)**, a close button that cancels, and a Settings switch (`meta.minigames`, on by default). Never in the tutorial, Quick do or routines. Moving parts are drawn from requestAnimationFrame (no React re-render per frame).
 - **Report card (v0.5, `components/game/ReportCard.tsx`)** on Profile ("grade so far") and on the ending screen ("final grade"): a grade A–F that compares your score with a careful player's at the same week (`PACE` table in `story.ts`, from the life sim; winning is always A), the story of what your choices caused (`player.story`, newest first, 6 shown, "Show more"), and **Copy my result to share** (label, grade, level, No. 1s, Top 10s, net worth, best moment, the game's address; no personal data). If copying is blocked the text appears in a box to copy by hand.
+- **Messages (v0.6.3)**: one at a time (the rest wait their turn, at most 3), 2.6 s (3.4 s with a second line), tap to dismiss. During the tutorial only warnings show; the latest held message appears when it ends. In Street mode they sit below the street's top bar, arrow and minimap.
+- **Locked actions (v0.6.3)** read as a 🔒 note with a dashed outline ("Record a song first"), not a dim yellow button.
+- **Tutorial placement (v0.6.3)**: when the highlighted button is inside an action card, the tutorial card sits above the whole action card (lifting it to mid-screen first if needed), so you can read what the button does.
+- **Vibration (v0.6.3)**: a short buzz on actions, a pattern on releases and level-ups, and hit/miss buzzes in the mini-games (phones that support it; iPhones ignore it). Settings → Vibration, on by default (`meta.haptics`).
 - **Results stay out of the way**: an action's result (words, changes, a small scene) shows inside that action's card, above its buttons, and stays until the next action. The words show first; the scene follows ~0.1 s later.
 - **End week asks once** if you did nothing and still have ⚡ 60+ (never in the tutorial, and not when the yellow board itself says to end the week); a second tap ends it.
 - **Welcome card at each new label level** (what's new, the next goal, a first-step button); reopen it from "?".
@@ -208,6 +212,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 | Street mode: beam, arrow, minimap | ✅ v0.6 | `StreetMode.tsx` | street test |
 | Street mode: okada, danfo, own car | ✅ v0.6 | `street.ts`, `world.ts` | street test; life sim |
 | Street mode: rush jobs, master run, busker, snacks, radio kiosk | ✅ v0.6 | `street.ts` | street test; life sim `STREET=1` |
+| UX polish: message queue, tutorial placement, locked-action notes, vibration | ✅ v0.6.3 | `store.ts`, `Tour.tsx`, `globals.css`, `sound.ts`, `MiniGame.tsx` | playtests (both starts, 360px), screenshots |
 | Welcome-back board, last-chance gig (street + Yaba Hub) | ✅ v0.6.2 | `street.ts`, `engine.ts`, `goals.ts` | life sim (folds); street test (broke → gig → cash back, welcome-back banner) |
 | Street jobs with conditions: sapa lifeline, label errands, ⚡ 30 floor | ✅ v0.6.1 | `street.ts`, `StreetMode.tsx` | life sim `STREET=1` (all 5 styles × 3 starts); street test (errand) |
 | Street mode: paparazzi stars | ✅ v0.6 | `street.ts`, `world.ts` | street test (night) |
@@ -223,6 +228,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-30 | v0.6.3 UX audit (owner: think like a game developer, graphics and UI/UX designer, audit and improve): one message at a time and none over the tutorial; tutorial card never covers the action it explains; locked actions as 🔒 notes; vibration with a switch; "First million" now means money earned (the rich start got it on day one) | Screenshots of every screen at 360px: stacked messages covered the Label and Wallet headings, the tutorial hid "Record a session", locked buttons looked tappable |
 | 2026-11-30 | v0.6.2: owner asked to "implement the best enjoyable part" for the two open points. Players who play in bursts: a welcome-back board after 2+ quiet weeks and a once-in-6-months last-chance gig that saves a label from folding. Careful players: keep the faster rise (the reward for engaged play) | A comeback moment is more fun than a quiet penalty; folding is the least fun outcome |
 | 2026-11-30 | v0.6.1: street jobs pay out under two conditions (owner: "Can the two options be implemented with certain conditions" → yes): sapa lifeline (+50% pay, 1 extra job when cash < 2 weeks of costs) and label errands (Studio+, one a week, music reward instead of cash, ⚡ −4) | v0.6 street jobs rescued casual players but cost careful players ₦7m by week 104 |
 | 2026-11-30 | Rush jobs need ⚡ 30+ | The life sim found jobs done before music drained the energy for music and pushed bursty players into debt (97% broke) |
@@ -319,6 +325,8 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 - Not linked to Vercel yet (owner will do it later).
 
 ## 19. What's next
+
+- [ ] Audit follow-ups (owner to pick): generated afrobeats loop per genre and sound on by default; art pass on the place scenes (Surulere Sound, Lagoon FM look empty); your signed artists in Street mode and show nights in 3D; shorter tutorial (14 → about 9 steps); a bigger-text option.
 
 - [ ] Try Street mode on a real cheap Android phone (frame rate, battery, the buttons with thumbs) and with a few players.
 - [ ] Street mode: more interiors detail, artists you've signed walking around, show nights at The Sanctuary in 3D, sound (footsteps, danfo horn, radio).

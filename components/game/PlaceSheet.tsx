@@ -83,7 +83,7 @@ export function ActionCard({ p, a }: { p: Player; a: ActionDef }) {
   const rLock = routineLock(st, a.id, ROUTINES, canRoutine(a.id));
   const showRoutine = canRoutine(a.id) && (routine || (st.uses[a.id] ?? 0) >= ROUTINES.unlockAt);
   return (
-    <div className={`rounded-2xl bg-night-3 px-3 py-2.5 ${why ? "opacity-70" : ""}`}>
+    <div data-action-card className={`rounded-2xl bg-night-3 px-3 py-2.5 ${why ? "opacity-70" : ""}`}>
       <div className="flex items-start gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-night text-2xl">{a.icon}</span>
         <div className="min-w-0 flex-1">

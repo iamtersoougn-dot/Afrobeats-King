@@ -16,6 +16,7 @@ import { rng } from "@/lib/game/rng";
 import { naira } from "@/lib/game/util";
 import { songInProgress } from "@/lib/game/select";
 import { Sheet } from "./ui";
+import { haptic } from "@/lib/sound";
 
 const TITLES: Record<Mini["kind"], [string, string]> = {
   take: ["🎙️", "Nail the take"],
@@ -123,6 +124,9 @@ function TakeGame({ onDone }: { onDone: (k: number) => void }) {
     const k = Math.max(0, 1 - off / 0.4);
     hold.current = now + 450;
     setLast(off <= 0.04 ? "Perfect!" : off <= 0.1 ? "Good" : "Off-beat");
+    if (off <= 0.04) haptic.good();
+    else if (off <= 0.1) haptic.tap();
+    else haptic.bad();
     const next = [...scores, k];
     setScores(next);
     if (next.length === TAKES) setTimeout(() => onDone(next.reduce((a, b) => a + b, 0) / TAKES), 450);
@@ -173,6 +177,8 @@ function FaderGame({ onDone }: { onDone: (k: number) => void }) {
     const off = f < BAND[0] ? BAND[0] - f : f > BAND[1] ? f - BAND[1] : 0;
     const k = Math.max(0, 1 - off / 0.3);
     setLast(f > 1 ? "Clipping!" : off === 0 ? "Perfect level" : f < BAND[0] ? "Too quiet" : "Too loud");
+    if (off === 0) haptic.good();
+    else haptic.bad();
     const next = [...scores, k];
     setScores(next);
     if (next.length === TRACKS.length) setTimeout(() => onDone(next.reduce((a, b) => a + b, 0) / next.length), 450);
@@ -259,6 +265,8 @@ function ReleaseGame({ onDone }: { onDone: (k: number) => void }) {
     const r2 = right + (ok ? 1 : 0);
     setRight(r2);
     setFlash(ok ? "right" : "wrong");
+    if (ok) haptic.tap();
+    else haptic.bad();
     setTimeout(() => {
       setFlash(null);
       if (i + 1 >= cards.length) onDone(r2 / cards.length);
