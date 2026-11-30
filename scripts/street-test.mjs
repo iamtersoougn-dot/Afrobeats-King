@@ -311,7 +311,43 @@ const fps = (p) => p.evaluate(() => new Promise((res) => { let k = 0; const s = 
   if (!done) problems.push("no busker in 6 weeks");
 }
 
-// ── 4) slow phone: CPU 4x slower ──
+// ── 4) broke and back after quiet weeks: the last-chance gig and the welcome-back board ──
+{
+  const pl = JSON.parse(JSON.stringify(S.mid));
+  Object.assign(pl, { pendingEvent: undefined, recap: undefined, cash: -40_000, energy: 100, flags: { ...pl.flags, idle: 3, rescueWeek: 0 } });
+  pl.stats = { ...pl.stats, sapaWeeks: 1 };
+  const { ctx, p } = await open(pl);
+  log("banner when broke:", (await p.locator('[data-tour="goal"]').innerText()).replace(/\n/g, " "));
+  await p.locator("[data-street-open]").click();
+  await p.waitForFunction(() => !!window.__abkFrame, null, { timeout: 30000 });
+  const C = await city(p);
+  const jobs = C.props.find((x) => x.kind === "jobs");
+  await tp(p, jobs.x, jobs.z - 2, 0);
+  await p.waitForTimeout(500);
+  await action(p).click();
+  await p.waitForTimeout(300);
+  const board = await p.locator('[role="dialog"]').last().innerText();
+  log("board shows the last-chance gig:", board.includes("Last chance"));
+  await shot(p, "last-chance-gig");
+  await p.locator('[data-job="rescue"]').click();
+  await p.waitForTimeout(400);
+  const hub = C.doors.find((d) => d.id === "hub");
+  await tp(p, hub.x + Math.sin(hub.out) * 1.5, hub.z + Math.cos(hub.out) * 1.5, 0);
+  await p.waitForTimeout(1200);
+  const after = (await saved(p)).player;
+  log("after the gig: cash", after.cash, "| next job on the board:");
+  if (after.cash <= 0) problems.push("last-chance gig did not clear the debt");
+  await tp(p, jobs.x, jobs.z - 2, 0);
+  await p.waitForTimeout(500);
+  await action(p).click();
+  await p.waitForTimeout(300);
+  const board2 = await p.locator('[role="dialog"]').last().innerText();
+  log("  welcome-back badge:", board2.includes("Welcome back"), "| last-chance gone:", !board2.includes("Last chance"));
+  await shot(p, "welcome-back-board");
+  await ctx.close();
+}
+
+// ── 5) slow phone: CPU 4x slower ──
 {
   const pl = JSON.parse(JSON.stringify(S.mid));
   Object.assign(pl, { pendingEvent: undefined, recap: undefined });

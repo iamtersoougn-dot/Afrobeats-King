@@ -4,7 +4,7 @@
 > **Update it at the end of every session:** add new decisions and refresh "Current status" and "What's next".
 > Built on the "Naija life-sim kit" from Campus to Camp (`iamtersoougn-dot/campus-to-camp`) and Japa Journey (`iamtersoougn-dot/japa-journey`). Those repos are the reference for **systems and code patterns only**, never for names, places, art or story.
 
-Last updated: 2026-11-30 · Version: **v0.6.1** (Street mode: GTA-style 3D streets; side jobs with conditions)
+Last updated: 2026-11-30 · Version: **v0.6.2** (Street mode; side jobs with conditions; welcome back and the last-chance gig)
 Repo: `iamtersoougn-dot/Afrobeats-King` (main) · Hosting: Vercel free plan for testing (owner decides when to move to a paid/commercial host)
 
 ---
@@ -130,6 +130,8 @@ A **🚶 Street** button on Home (hidden in the tutorial and on phones without 3
 - **Getting around** (`lib/game/street.ts`): okada ₦500 a ride (×2.4 walking speed, chase cam, Get off anywhere), danfo ₦200 quick travel between 5 stops (Ojuelegba, Yaba, Surulere, Ikeja Along, VI), your own car from the Tokunbo lot (₦1.5m in-game naira, Studio label and up, **never gold**; ×3.2 speed; stays parked where you leave it). Danfos drive loops; one that reaches you honks and pushes you aside.
 - **Side jobs**: rush-jobs board in the plaza. Courier runs (deliver to a place before the clock runs out: distance ÷ 5 m/s + 14 s; pays ₦6,000 + ₦2,500 × label level on time, ⚡ −8; 3 a week). "Rush the master to Lagoon FM" once per fresh single (released in the last 3 weeks): +15 first-week push on time. Jobs need ⚡ 30+, so they only use energy left over after music. Two conditions (v0.6.1):
   - **Sapa lifeline**: when cash is below two weeks of living costs, courier runs pay +50% and there's one extra job that week (the board shows "🫙 Sapa bonus").
+  - **Welcome back** (v0.6.2): after 2+ quiet weeks in a row (nothing done but street jobs; counted in `flags.idle` at each week end), that week's board has 2 extra jobs and courier runs pay +50% (a banner at the top of the board says so).
+  - **Last-chance gig** (v0.6.2): when you ended a week broke (not in Chill mode) and haven't been rescued in 26 weeks, a gig appears: on the street board as a timed run to Yaba Hub (60% pay if late), and as a 🆘 action at Yaba Hub for map players (hidden the rest of the time). It pays enough to clear the debt and cover two weeks of living (₦30k minimum, ₦200k × (1 + level) maximum). The yellow board and the broke warning point to it.
   - **Label errands** (Studio label and up): one of the week's jobs is an errand that helps your music instead of paying cash, at ⚡ −4: stems to a producer (+2 quality on the song you're recording), promo CDs to Lagoon FM (+10 push on a single from the last 4 weeks), or your least loyal artist's papers to the law office (+5 loyalty). Shown as "🎵 Label errand".
 - **Busker**: most weeks (70%) someone sings on one of four corners. Listen: they join your Open-mic list with +8 loyalty (you found them first), and you can sign them on the spot (contract mini-game).
 - **Roadside snacks**: puff-puff & zobo ₦800, ⚡ +10, 3 a week. **Radio kiosk**: stand near it for a news ticker (No. 1 song, the hot genre, your song's place).
@@ -206,6 +208,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 | Street mode: beam, arrow, minimap | ✅ v0.6 | `StreetMode.tsx` | street test |
 | Street mode: okada, danfo, own car | ✅ v0.6 | `street.ts`, `world.ts` | street test; life sim |
 | Street mode: rush jobs, master run, busker, snacks, radio kiosk | ✅ v0.6 | `street.ts` | street test; life sim `STREET=1` |
+| Welcome-back board, last-chance gig (street + Yaba Hub) | ✅ v0.6.2 | `street.ts`, `engine.ts`, `goals.ts` | life sim (folds); street test (broke → gig → cash back, welcome-back banner) |
 | Street jobs with conditions: sapa lifeline, label errands, ⚡ 30 floor | ✅ v0.6.1 | `street.ts`, `StreetMode.tsx` | life sim `STREET=1` (all 5 styles × 3 starts); street test (errand) |
 | Street mode: paparazzi stars | ✅ v0.6 | `street.ts`, `world.ts` | street test (night) |
 | Street mode: day/night, crowds, traffic, chickens, football, smoke, flag | ✅ v0.6 | `world.ts`, `people.ts` | screenshots |
@@ -220,6 +223,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-11-30 | v0.6.2: owner asked to "implement the best enjoyable part" for the two open points. Players who play in bursts: a welcome-back board after 2+ quiet weeks and a once-in-6-months last-chance gig that saves a label from folding. Careful players: keep the faster rise (the reward for engaged play) | A comeback moment is more fun than a quiet penalty; folding is the least fun outcome |
 | 2026-11-30 | v0.6.1: street jobs pay out under two conditions (owner: "Can the two options be implemented with certain conditions" → yes): sapa lifeline (+50% pay, 1 extra job when cash < 2 weeks of costs) and label errands (Studio+, one a week, music reward instead of cash, ⚡ −4) | v0.6 street jobs rescued casual players but cost careful players ₦7m by week 104 |
 | 2026-11-30 | Rush jobs need ⚡ 30+ | The life sim found jobs done before music drained the energy for music and pushed bursty players into debt (97% broke) |
 | 2026-11-30 | v0.6.0: Street mode, GTA-style 3D streets next to the map (owner: "add GTA style mechanics… first and second person view… buttons for movement and view"; then "Finish all steps starting with 1"). "Second person" read as third person (camera behind you); first person indoors | Owner request; keeps the map and every rule, adds a way to play |
@@ -257,6 +261,7 @@ What is built, where it lives, and how it is tested. ✅ built and tested · �
 
 ## 18. Current status
 
+- **v0.6.2** (life sim, 100 runs per row): folds across all 1,500 street runs 1 → **0**; across 1,500 map-only runs 0 → 0. Money for every style unchanged from v0.6.1 (the gig only appears when a label is about to fold; welcome-back only adds jobs when there's energy left). Being broke for a while during long absences is still common for burst players (27%): the welcome-back boost rewards coming back, it doesn't pay you for being away. Balance bot: no stuck runs, no missing events. Street test: broke at −₦40k → banner "Last-chance gig at Yaba Hub: ₦72,000" → gig on the board → delivered → cash ₦32k, gig gone, welcome-back banner shown. Playtests pass for both starts at 360px.
 - **v0.6.1 street jobs with conditions** (life sim, 100 runs per row, median; `STREET=1` now does the street after the week's music):
 
 | Start · style | wk 104 cash: no street → v0.6 street → v0.6.1 street | Major by wk (no street → v0.6.1) | Ever broke (no street → v0.6.1) |

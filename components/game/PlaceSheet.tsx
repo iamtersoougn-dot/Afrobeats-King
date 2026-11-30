@@ -21,7 +21,7 @@ export default function PlaceSheet({ id }: { id: PlaceId }) {
   const pay = useGame((s) => s.pay);
   const pl = placeById(id);
   const night = isNight(useLagosHour());
-  const actions = ACTIONS.filter((a) => a.place === id);
+  const actions = ACTIONS.filter((a) => a.place === id && !a.hidden?.(p));
   // things you can do now first, locked ones after (unfinished on top)
   const sorted = [...actions].sort((a, b) => Number(!!actionLock(p, a)) - Number(!!actionLock(p, b)));
   const bills = p.obligations.filter((o) => o.place === id && o.amount > 0).sort((a, b) => a.dueWeek - b.dueWeek);

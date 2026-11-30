@@ -11,7 +11,7 @@ import { useGame, type StreetView } from "@/lib/store";
 import { PLACES } from "@/lib/game/data";
 import { currentGoal } from "@/lib/game/goals";
 import { buildCity } from "@/lib/street/city";
-import { STREET, busker, buyCar, buySnack, carLock, courierOffer, finishJob, jobEnergy, jobReward, jobsLeft, sapaLifeline, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, type Job } from "@/lib/game/street";
+import { STREET, busker, buyCar, buySnack, carLock, courierOffer, finishJob, comeback, jobEnergy, jobReward, jobsLeft, sapaLifeline, masterOffer, papCaught, papEscaped, papStars, payRide, scoutBusker, type Job } from "@/lib/game/street";
 import { latestRelease } from "@/lib/game/select";
 import { buildChart } from "@/lib/game/music";
 import { GENRES } from "@/lib/game/data";
@@ -461,6 +461,7 @@ export default function StreetMode() {
       )}
       {pop?.kind === "jobs" && (
         <Pop title="📋 Rush jobs" onClose={() => setPop(null)}>
+          {comeback(p) && <p className="mb-2 rounded-xl bg-stage/20 px-3 py-2 text-[13px] font-bold text-stage">🎉 Welcome back! 2 extra jobs this week, and courier runs pay +50%.</p>}
           {job && <p className="mb-2 text-[13px] text-danfo">Finish the job you have first.</p>}
           {master && (
             <div className="mb-2 rounded-xl bg-night-3 p-3">
@@ -473,12 +474,12 @@ export default function StreetMode() {
           )}
           {courier ? (
             <div className="rounded-xl bg-night-3 p-3">
-              {courier.kind === "errand" ? <div className="mb-1 inline-block rounded-full bg-lagoon/20 px-2 py-0.5 text-[11.5px] font-bold text-lagoon">🎵 Label errand: helps your music</div> : sapaLifeline(p) ? <div className="mb-1 inline-block rounded-full bg-danfo/20 px-2 py-0.5 text-[11.5px] font-bold text-danfo">🫙 Sapa bonus: +50% pay, 1 extra job</div> : null}
+              {courier.kind === "rescue" ? <div className="mb-1 inline-block rounded-full bg-okada/25 px-2 py-0.5 text-[11.5px] font-bold text-okada">🆘 Last chance: save the label</div> : courier.kind === "errand" ? <div className="mb-1 inline-block rounded-full bg-lagoon/20 px-2 py-0.5 text-[11.5px] font-bold text-lagoon">🎵 Label errand: helps your music</div> : sapaLifeline(p) && !comeback(p) ? <div className="mb-1 inline-block rounded-full bg-danfo/20 px-2 py-0.5 text-[11.5px] font-bold text-danfo">🫙 Sapa bonus: +50% pay, 1 extra job</div> : null}
               <div className="text-[14px] font-bold">
                 {courier.kind === "errand" ? "Take" : "Deliver"} {courier.title}
               </div>
               <div className="text-[12.5px] text-lilac">
-                To {PLACES.find((x) => x.id === courier.to)!.name}. {courier.kind === "errand" ? "Gives" : "Pays"} {jobReward(p, courier)} if you beat the clock. ⚡ −{jobEnergy(courier)}. {jobsLeft(p)} left this week.
+                To {PLACES.find((x) => x.id === courier.to)!.name}. {courier.kind === "errand" ? "Gives" : "Pays"} {jobReward(p, courier)} if you beat the clock. ⚡ −{jobEnergy(courier)}.{courier.kind === "rescue" ? " Once every 6 months." : ` ${jobsLeft(p)} left this week.`}
               </div>
               <button className="btn btn-danfo mt-2 w-full" disabled={!!job} onClick={() => startJob(courier)} data-job={courier.kind}>
                 Take it

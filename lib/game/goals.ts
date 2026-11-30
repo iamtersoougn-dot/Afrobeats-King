@@ -3,7 +3,7 @@
  * Every goal must be doable right now: if the player can't pay, the goal sends them to earn first.
  */
 import { LEVELS } from "./data";
-import { ACTIONS, actionLock, dueText, levelReqs, weeklyCost } from "./engine";
+import { ACTIONS, actionLock, dueText, lastChanceOpen, levelReqs, rescuePay, weeklyCost } from "./engine";
 import { pickEvent } from "./events";
 import { latestRelease, songInProgress } from "./select";
 import type { Obligation, PlaceId, Player, TabId } from "./types";
@@ -54,6 +54,9 @@ export function currentGoal(p: Player): Goal {
     const ev = pickEvent(p.pendingEvent);
     return { icon: ev?.icon ?? "❗", text: `Decide: ${ev?.title ?? "something happened"}`, chip: "Now", urgent: true, open: "event" };
   }
+
+  // 1b. about to fold: the last-chance gig at Yaba Hub
+  if (lastChanceOpen(p)) return { icon: "🆘", text: `Last-chance gig at Yaba Hub: ${naira(rescuePay(p))} to save the label`, chip: "Now", urgent: true, place: "hub", action: "rescue_gig", tab: "home" };
 
   // 2–3. money obligations: overdue first, then this week
   const money = p.obligations.filter((o) => o.amount > 0).sort((a, b) => a.dueWeek - b.dueWeek);

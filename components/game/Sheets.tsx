@@ -16,7 +16,7 @@ import { useSmooth } from "@/components/world/useEnv";
 import { Section, Sheet, toneText } from "./ui";
 import AdSheet from "./AdSheet";
 
-export const GAME_VERSION = "0.6.1";
+export const GAME_VERSION = "0.6.2";
 
 export default function Sheets({ which }: { which: Exclude<SheetId, null> }) {
   const close = useGame((s) => s.openSheet);

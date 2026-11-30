@@ -12,7 +12,7 @@ import { candidatesFor } from "./artists";
 import { PLACES } from "./data";
 import { rng } from "./rng";
 import { latestRelease, songInProgress } from "./select";
-import { weeklyCost } from "./engine";
+import { lastChanceOpen, rescuePay, takeRescueGig, weeklyCost } from "./engine";
 import { remember } from "./story";
 import type { ActionResult, PlaceId, Player, Tone } from "./types";
 import { applyDeltas, naira } from "./util";
@@ -40,6 +40,9 @@ export const STREET = {
   errandQuality: 2,
   errandPromo: 10,
   errandLoyalty: 5,
+  // welcome back: after 2+ quiet weeks in a row, this week's board has 2 extra jobs at +50% pay
+  comebackWeeks: 2,
+  comebackExtraJobs: 2,
   masterWeeks: 3, // a single released in the last 3 weeks
 };
 
@@ -84,11 +87,13 @@ export function buySnack(p: Player): ActionResult {
 // ───────── Side jobs (timed runs) ─────────
 
 export type Errand = "stems" | "promo" | "papers";
-export type Job = { kind: "courier" | "master" | "errand"; to: PlaceId; title: string; songId?: string; errand?: Errand; artistId?: string };
+export type Job = { kind: "courier" | "master" | "errand" | "rescue"; to: PlaceId; title: string; songId?: string; errand?: Errand; artistId?: string };
 
 /** Condition 1: short of money (below two weeks of living costs): jobs pay more and there's one extra. */
 export const sapaLifeline = (p: Player) => p.cash < 2 * weeklyCost(p);
-export const jobsPerWeek = (p: Player) => STREET.courierPerWeek + (sapaLifeline(p) ? STREET.sapaExtraJobs : 0);
+/** Back after 2+ quiet weeks: the street says welcome back. */
+export const comeback = (p: Player) => (p.flags.idle ?? 0) >= STREET.comebackWeeks;
+export const jobsPerWeek = (p: Player) => STREET.courierPerWeek + (sapaLifeline(p) ? STREET.sapaExtraJobs : 0) + (comeback(p) ? STREET.comebackExtraJobs : 0);
 export const jobsLeft = (p: Player) => Math.max(0, jobsPerWeek(p) - used(p, "street:courier"));
 
 /** Condition 2: a label errand that helps your music (Studio label and up, one a week), or null. */
@@ -107,12 +112,15 @@ function errandOffer(p: Player): Job | null {
 export function jobReward(p: Player, j: Job): string {
   if (j.kind === "errand") return j.errand === "stems" ? `+${STREET.errandQuality} song quality` : j.errand === "promo" ? "a first-week push" : `+${STREET.errandLoyalty} loyalty`;
   if (j.kind === "master") return "a first-week push";
-  return `${naira(courierPay(p))}${sapaLifeline(p) ? " (sapa bonus +50%)" : ""}`;
+  if (j.kind === "rescue") return `${naira(rescuePay(p))} (60% if late)`;
+  return `${naira(courierPay(p))}${comeback(p) ? " (welcome-back +50%)" : sapaLifeline(p) ? " (sapa bonus +50%)" : ""}`;
 }
-export const jobEnergy = (j: Job) => (j.kind === "errand" ? STREET.errandEnergy : j.kind === "master" ? 5 : STREET.courierEnergy);
+export const jobEnergy = (j: Job) => (j.kind === "errand" ? STREET.errandEnergy : j.kind === "master" ? 5 : j.kind === "rescue" ? 10 : STREET.courierEnergy);
 
 /** The next job on the board: a label errand first (if there is one this week), else a courier run. Null when the week's jobs are done. */
 export function courierOffer(p: Player): Job | null {
+  // about to fold: the last-chance gig comes first, and needs only a little energy
+  if (lastChanceOpen(p) && p.energy >= 10) return { kind: "rescue", to: "hub", title: "sound gear for a big Ikoyi wedding" };
   if (jobsLeft(p) <= 0) return null;
   const e = errandOffer(p);
   if (p.energy < STREET.jobEnergyFloor) return null;
@@ -123,7 +131,7 @@ export function courierOffer(p: Player): Job | null {
   return { kind: "courier", to, title: r.pick(["a hard drive of stems", "a signed contract", "a box of merch", "a beat CD for a client", "a camera lens"]) };
 }
 
-export const courierPay = (p: Player) => Math.round(((STREET.courierPay + STREET.courierPayPerLevel * p.level) * (sapaLifeline(p) ? STREET.sapaPayBoost : 1)) / 100) * 100;
+export const courierPay = (p: Player) => Math.round(((STREET.courierPay + STREET.courierPayPerLevel * p.level) * (sapaLifeline(p) || comeback(p) ? STREET.sapaPayBoost : 1)) / 100) * 100;
 
 /** Rush the master of a fresh single to Lagoon FM for a first-week push (once per song). */
 export function masterOffer(p: Player): Job | null {
@@ -133,6 +141,11 @@ export function masterOffer(p: Player): Job | null {
 }
 
 export function finishJob(p: Player, job: Job, onTime: boolean): ActionResult {
+  if (job.kind === "rescue") {
+    if (!lastChanceOpen(p)) return no("That gig has gone.");
+    const out = takeRescueGig(p, onTime);
+    return done(out.text, out.tone, p, { ...out.deltas, energy: -10 });
+  }
   if (job.kind === "errand") {
     if (jobsLeft(p) <= 0 || used(p, "street:errand") >= 1) return no("No more errands this week.");
     bump(p, "street:courier");

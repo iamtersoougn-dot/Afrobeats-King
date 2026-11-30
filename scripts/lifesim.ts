@@ -60,7 +60,7 @@ function week(p: Player, s: Style, w: number, earn: { music: number; hustle: num
     if (PARTS.includes("snack") && !snackLock(p) && p.energy < 70) buySnack(p);
     const m = PARTS.includes("master") ? masterOffer(p) : null;
     if (m) finishJob(p, m, true);
-    for (let k = 0; k < (PARTS.includes("jobs") ? 4 : 0); k++) {
+    for (let k = 0; k < (PARTS.includes("jobs") ? 7 : 0); k++) {
       const j = courierOffer(p);
       if (!j) break;
       const c0 = p.cash;

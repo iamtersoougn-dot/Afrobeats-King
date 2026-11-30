@@ -105,6 +105,8 @@ export interface ActionDef {
   cost?: number | ((p: Player) => number);
   max?: number; // per week
   check?: (p: Player) => string | null; // reason it can't be done
+  /** not shown at all while this is true (for actions that only exist in a moment, like the last-chance gig) */
+  hidden?: (p: Player) => boolean;
   /** skill: 0..1 from a mini-game; 0.5 (skipped, Quick do, routines, tutorial) plays exactly as before mini-games */
   run: (p: Player, r: Rng, skill: number) => { text: string; tone?: Tone; deltas: Deltas; toast?: ActionResult["toast"] };
 }
@@ -264,6 +266,12 @@ export const ACTIONS: ActionDef[] = [
       const pay = capEarn(p, "mixing", (HUSTLE.mix + p.ear * HUSTLE.mixPerEar) * dim(p, "mix_others", [1, 0.6]), hustleCap(p, HUSTLE.mixCap));
       return { text: `Mixed a client's song: ${naira(pay)}.`, tone: "good", deltas: { cash: pay, ear: 1 } };
     },
+  },
+  {
+    id: "rescue_gig", place: "hub", icon: "🆘", label: "Last-chance gig", desc: "A big Ikoyi wedding needs sound gear today. Pays enough to clear your debt. Once every 6 months, only when you're broke.", energy: 10, max: 1,
+    hidden: (p) => !lastChanceOpen(p),
+    check: (p) => (lastChanceOpen(p) ? null : "Only when you're broke"),
+    run: (p) => takeRescueGig(p, true),
   },
   {
     id: "plugins", place: "hub", icon: "🧠", label: "Learn new plugins", desc: "A paid masterclass. Big ear boost.", energy: 15, cost: 15_000, max: 1,
@@ -543,6 +551,21 @@ export function resolveEvent(p: Player, choice: number): ActionResult {
 }
 
 /** What the end of this week will cost before any income: food, transport, data and studio diesel. */
+// ───────── Last-chance gig: one rescue from folding, once every 26 weeks (v0.6.2) ─────────
+
+export const RESCUE_EVERY = 26;
+/** Open when you ended a week broke and haven't been rescued in the last 26 weeks (never in Chill mode: it can't fold). */
+export const lastChanceOpen = (p: Player) => p.cash < 0 && p.stats.sapaWeeks >= 1 && !chillOn(p) && !(p.flags.rescueWeek && p.week - p.flags.rescueWeek < RESCUE_EVERY);
+/** Enough to clear the debt and cover two weeks of living, within reason for the label's size. */
+export const rescuePay = (p: Player) => Math.round(Math.min(Math.max(-p.cash + 2 * weeklyCost(p), 30_000), 200_000 * (1 + p.level)) / 1000) * 1000;
+/** Pure: used by the Yaba Hub action and the street's timed version (late on the street = 60% pay). */
+export function takeRescueGig(p: Player, onTime: boolean): { text: string; tone: Tone; deltas: Deltas } {
+  const pay = Math.round((rescuePay(p) * (onTime ? 1 : 0.6)) / 1000) * 1000;
+  p.flags.rescueWeek = p.week;
+  remember(p, "🆘", `Saved the label with a last-chance wedding gig (${naira(pay)}).`, "good");
+  return { text: onTime ? `The wedding sounded sweet. ${naira(pay)} and the label lives on.` : `A bit late, but they still paid ${naira(pay)}.`, tone: "good", deltas: { cash: pay, cred: onTime ? 2 : 0 } };
+}
+
 export function weeklyCost(p: Player) {
   return Math.round((LIVING_COST * effectsNow(p).prices) / 100) * 100 + (p.studio >= 2 ? 10_000 : 0);
 }
@@ -820,6 +843,9 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
   const was = new Set(seasonsOn(CALENDAR, before).map((x) => x.id));
   for (const s of seasonsOn(CALENDAR, p.calDay)) if (!was.has(s.id)) lines.push({ icon: s.emoji, text: `${s.name}: ${s.blurb}`, tone: "neutral" });
   for (const h of festivalsIn(CALENDAR, p.calDay, p.calDay + DAYS_PER_TURN)) lines.push({ icon: h.f.emoji, text: h.f.greeting, tone: "good" });
+  // quiet weeks in a row (nothing done but street side jobs): coming back after 2+ brings a welcome-back boost on the street
+  const did = Object.entries(p.used).reduce((t, [k, v]) => t + (k.startsWith("street:") ? 0 : v), 0);
+  p.flags.idle = did === 0 ? (p.flags.idle ?? 0) + 1 : 0;
   p.energy = 100;
   p.days = DAYS_PER_WEEK;
   p.used = {};
@@ -846,7 +872,7 @@ export function endWeek(p: Player, opts: EndWeekOpts): WeekRecap {
     p.stats.sapaWeeks++;
     lines.push({
       icon: "🫙",
-      text: chill ? "You're broke. Sell beats at Yaba Hub or DJ at the bar to get back on your feet." : `You're broke (${naira(p.cash)}). Earn at Yaba Hub or the bar. ${4 - p.stats.sapaWeeks} week(s) before the label folds!`,
+      text: chill ? "You're broke. Sell beats at Yaba Hub or DJ at the bar to get back on your feet." : `You're broke (${naira(p.cash)}). ${lastChanceOpen(p) ? "A last-chance gig is open at Yaba Hub." : "Earn at Yaba Hub or the bar."} ${4 - p.stats.sapaWeeks} week(s) before the label folds!`,
       tone: "bad",
     });
   } else p.stats.sapaWeeks = 0;
